@@ -48,6 +48,34 @@ func NewReportService(
 	}
 }
 
+// CreateReport creates a new report configuration
+func (s *ReportService) CreateReport(req *dto.CreateReportRequest) (*dto.ReportResponse, error) {
+	// Validate data options based on report type
+	if err := s.validateDataOptions(req.Type, req.DataOptions); err != nil {
+		return nil, err
+	}
+
+	// Join data options with semicolon
+	dataOptionsStr := strings.Join(req.DataOptions, ";")
+
+	report := &models.Report{
+		Title:       req.Title,
+		Type:        req.Type,
+		DataOptions: dataOptionsStr,
+		Frequency:   req.Frequency,
+		EmailTo:     req.EmailTo,
+		Desc:        nullStringFromPtr(req.Desc),
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
+	}
+
+	if err := s.reportRepo.Create(report); err != nil {
+		return nil, fmt.Errorf("failed to create report: %w", err)
+	}
+
+	return s.convertToReportResponse(report), nil
+}
+
 // GenerateReport generates a report based on configuration and date range
 func (s *ReportService) GenerateReport(req *dto.GenerateReportRequest) (*models.ReportAttachment, error) {
 	// Get report configuration
@@ -1311,34 +1339,6 @@ func (s *ReportService) addVisitorsByNationalityData(reportData *dto.ExcelReport
 	return nil
 }
 
-// CreateReport creates a new report configuration
-func (s *ReportService) CreateReport(req *dto.CreateReportRequest) (*dto.ReportResponse, error) {
-	// Validate data options based on report type
-	if err := s.validateDataOptions(req.Type, req.DataOptions); err != nil {
-		return nil, err
-	}
-
-	// Join data options with semicolon
-	dataOptionsStr := strings.Join(req.DataOptions, ";")
-
-	report := &models.Report{
-		Title:       req.Title,
-		Type:        req.Type,
-		DataOptions: dataOptionsStr,
-		Frequency:   req.Frequency,
-		EmailTo:     req.EmailTo,
-		Desc:        req.Desc,
-		CreatedAt:   time.Now(),
-		UpdatedAt:   time.Now(),
-	}
-
-	if err := s.reportRepo.Create(report); err != nil {
-		return nil, fmt.Errorf("failed to create report: %w", err)
-	}
-
-	return s.convertToReportResponse(report), nil
-}
-
 func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []byte, startDate, endDate string) (*models.ReportAttachment, error) {
 	// Generate unique filename
 	timestamp := time.Now().Format("20060102_150405")
@@ -1366,13 +1366,13 @@ func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []
 	// Create attachment record
 	attachment := &models.ReportAttachment{
 		ReportId:        report.ReportId,
-		Type:            "excel",
+		Type:            report.Type,
 		EmailTo:         report.EmailTo,
 		AttachmentName:  filename,
 		AttachmentPath:  filePath,
 		AttachmentSize:  int64(len(excelFile)),
 		ContentType:     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-		UniqueExtension: randomStr,
+		UniqueExtension: filename,
 		CreatedAt:       time.Now(),
 		UpdatedAt:       time.Now(),
 	}
@@ -1478,7 +1478,7 @@ func (s *ReportService) UpdateReport(reportId uint, req *dto.UpdateReportRequest
 		report.EmailTo = *req.EmailTo
 	}
 	if req.Desc != nil {
-		report.Desc = req.Desc
+		report.Desc = nullStringFromPtr(req.Desc)
 	}
 
 	report.UpdatedAt = time.Now()
@@ -1545,8 +1545,9 @@ func (s *ReportService) convertToReportResponse(report *models.Report) *dto.Repo
 		DataOptions:       dataOptions,
 		Frequency:         report.Frequency,
 		EmailTo:           report.EmailTo,
-		Desc:              report.Desc,
+		Desc:              nullStringToPtr(report.Desc),
 		IsDeleted:         report.IsDeleted,
+		LastDateSeen:      nullStringToPtr(report.LastDateSent),
 		CreatedAt:         report.CreatedAt,
 		UpdatedAt:         report.UpdatedAt,
 		ReportAttachments: attachments,

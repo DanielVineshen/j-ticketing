@@ -19,6 +19,7 @@ import (
 // EmailService is the interface for email operations
 type EmailService interface {
 	SendEmail(to []string, subject, body string) error
+	SendEmailWithAttachments(to []string, subject, body string, attachments []Attachment) error
 	SendPasswordResetEmail(to string, newPassword string) error
 	SendTicketsEmail(to string, orderOverview OrderOverview, orderItems []OrderInfo, tickets []TicketInfo, attachments []Attachment, language string) error
 }

@@ -58,7 +58,7 @@ func (s *ReportService) CreateReport(req *dto.CreateReportRequest) (*dto.ReportR
 		DataOptions: dataOptionsStr,
 		Frequency:   req.Frequency,
 		EmailTo:     req.EmailTo,
-		Desc:        req.Desc,
+		Desc:        nullStringFromPtr(req.Desc),
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),
 	}
@@ -656,7 +656,7 @@ func (s *ReportService) UpdateReport(reportId uint, req *dto.UpdateReportRequest
 		report.EmailTo = *req.EmailTo
 	}
 	if req.Desc != nil {
-		report.Desc = req.Desc
+		report.Desc = nullStringFromPtr(req.Desc)
 	}
 
 	report.UpdatedAt = time.Now()
@@ -746,8 +746,9 @@ func (s *ReportService) convertToReportResponse(report *models.Report) *dto.Repo
 		DataOptions:       dataOptions,
 		Frequency:         report.Frequency,
 		EmailTo:           report.EmailTo,
-		Desc:              report.Desc,
+		Desc:              nullStringToPtr(report.Desc),
 		IsDeleted:         report.IsDeleted,
+		LastDateSeen:      nullStringToPtr(report.LastDateSent),
 		CreatedAt:         report.CreatedAt,
 		UpdatedAt:         report.UpdatedAt,
 		ReportAttachments: attachments,

@@ -32,6 +32,7 @@ type ReportResponse struct {
 	EmailTo           string                     `json:"emailTo"`
 	Desc              *string                    `json:"desc"`
 	IsDeleted         bool                       `json:"isDeleted"`
+	LastDateSeen      *string                    `json:"lastDateSeen"`
 	CreatedAt         time.Time                  `json:"createdAt"`
 	UpdatedAt         time.Time                  `json:"updatedAt"`
 	ReportAttachments []ReportAttachmentResponse `json:"attachments"`

@@ -16,6 +16,7 @@ type ReportAttachment struct {
 	AttachmentSize     int64     `json:"attachmentSize" gorm:"column:attachment_size;type:bigint;not null"`
 	ContentType        string    `json:"contentType" gorm:"column:content_type;type:varchar(255);not null"`
 	UniqueExtension    string    `json:"uniqueExtension" gorm:"column:unique_extension;type:varchar(255);not null"`
+	IsEmailSent        bool      `json:"isEmailSent" gorm:"column:is_email_sent;type:boolean;not null;default:false"`
 	CreatedAt          time.Time `json:"createdAt" gorm:"column:created_at;type:datetime;not null"`
 	UpdatedAt          time.Time `json:"updatedAt" gorm:"column:updated_at;type:datetime;not null"`
 

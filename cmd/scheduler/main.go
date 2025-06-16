@@ -45,15 +45,6 @@ func main() {
 		slogger.Info("Create constraints is enabled")
 	}
 
-	// Initialize payment config
-	//paymentConfig := payment.PaymentConfig{
-	//	GatewayURL:      getRequiredEnv("PAYMENT_GATEWAY_URL", slogger),
-	//	APIKey:          getRequiredEnv("JP_API_KEY", slogger),
-	//	BaseURL:         getRequiredEnv("BASE_URL", slogger),
-	//	AGToken:         getRequiredEnv("AG_TOKEN", slogger),
-	//	FrontendBaseURL: getRequiredEnv("FRONTEND_BASE_URL", slogger),
-	//}
-
 	// Initialize database connection with auto-migration control
 	dbConfig := &db.DBConfig{
 		AutoMigrate:       autoMigrate,
@@ -79,6 +70,8 @@ func main() {
 	customerLogRepo := repositories.NewCustomerLogRepository(database)
 	ticketVariantRepo := repositories.NewTicketVariantRepository(database)
 	generalRepo := repositories.NewGeneralRepository(database)
+	reportRepo := repositories.NewReportRepository(database)
+	reportAttachmentRepo := repositories.NewReportAttachmentRepository(database)
 
 	generalModel, _ := generalRepo.FindFirst()
 
@@ -116,11 +109,46 @@ func main() {
 		generalRepo,
 		customerService,
 	)
+	orderTicketGroupService := service.NewOrderTicketGroupService(orderTicketGroupRepo, ticketGroupRepo)
 	pdfService := service.NewPDFService()
+	excelService := service.NewExcelService()
+	reportService := service.NewReportService(
+		reportRepo,
+		reportAttachmentRepo,
+		orderTicketGroupService,
+		excelService,
+		emailService,
+	)
 
 	emailProcessingService := jobs.NewEmailProcessingService(paymentService, orderTicketGroupRepo, orderTicketInfoRepo, emailService, ticketGroupService, pdfService, orderService)
 
-	go runScheduler(emailProcessingService)
+	reportProcessingService := jobs.NewReportProcessingService(
+		reportService,
+		reportRepo,
+		reportAttachmentRepo,
+		emailService,
+	)
+
+	reportEmailRetryService := jobs.NewReportEmailRetryService(
+		reportService,
+		reportRepo,
+		reportAttachmentRepo,
+		emailService,
+		reportProcessingService,
+	)
+
+	// Start schedulers based on environment variables
+	if os.Getenv("DISABLE_TICKET_EMAIL_RETRY_SCHEDULER") != "true" {
+		go runTicketEmailRetryScheduler(emailProcessingService)
+	}
+
+	if os.Getenv("DISABLE_REPORT_SCHEDULER") != "true" {
+		go runReportScheduler(reportProcessingService)
+	}
+
+	if os.Getenv("DISABLE_REPORT_EMAIL_RETRY_SCHEDULER") != "true" {
+		go runReportEmailRetryScheduler(reportEmailRetryService)
+	}
 
 	// Create Fiber app
 	app := fiber.New(fiber.Config{
@@ -181,50 +209,83 @@ func initLogger() *slog.Logger {
 	return slogger
 }
 
-// runScheduler runs the scheduler in a loop
-func runScheduler(orderService *jobs.EmailProcessingService) {
-	log.Printf("INFO: Starting scheduler")
+// runEmailScheduler runs the email processing scheduler
+func runTicketEmailRetryScheduler(emailService *jobs.EmailProcessingService) {
+	log.Printf("INFO: Starting ticket email retry processing scheduler")
 
 	for {
-		// Log the start of the scheduler run
 		startTime := time.Now()
 		log.Printf("INFO: Running scheduled task: Processing orders")
 
-		// Process orders - wait for completion
-		count, err := orderService.ProcessPendingOrders()
+		count, err := emailService.ProcessPendingOrders()
 		if err != nil {
 			log.Printf("ERROR: Error processing orders: %v", err)
 		} else {
 			log.Printf("INFO: Order processing complete (processed_count=%d)", count)
 		}
 
-		// Calculate how long the processing took
 		processingDuration := time.Since(startTime)
 		nextRunAt := time.Now().Add(2 * time.Minute)
 
-		// Log completion and wait time
-		log.Printf("INFO: Scheduler run complete, waiting 2 minutes until next run (processing_duration=%v, next_run_at=%v)",
+		log.Printf("INFO: Email scheduler run complete, waiting 2 minutes until next run (processing_duration=%v, next_run_at=%v)",
 			processingDuration, nextRunAt.Format(time.RFC3339))
 
-		// Wait exactly 2 minutes before the next run, regardless of how long processing took
 		time.Sleep(2 * time.Minute)
 	}
 }
 
-// Helper function to get environment variables with required check
-func getRequiredEnv(key string, slogger *slog.Logger) string {
-	value := os.Getenv(key)
-	if value == "" {
-		slogger.Error("Required environment variable not set", "variable", key)
-		os.Exit(1)
+// runReportScheduler runs the report processing scheduler
+func runReportScheduler(reportService *jobs.ReportProcessingService) {
+	log.Printf("INFO: Starting report processing scheduler")
+
+	for {
+		startTime := time.Now()
+		log.Printf("INFO: Running scheduled task: Processing reports")
+
+		count, err := reportService.ProcessScheduledReports()
+		if err != nil {
+			log.Printf("ERROR: Error processing reports: %v", err)
+		} else if count > 0 {
+			log.Printf("INFO: Report processing complete (processed_count=%d)", count)
+		}
+
+		processingDuration := time.Since(startTime)
+		// Run report scheduler every 30 minutes (less frequent than email processing)
+		nextRunAt := time.Now().Add(30 * time.Minute)
+
+		if count > 0 {
+			log.Printf("INFO: Report scheduler run complete, waiting 30 minutes until next run (processing_duration=%v, next_run_at=%v)",
+				processingDuration, nextRunAt.Format(time.RFC3339))
+		}
+
+		time.Sleep(30 * time.Minute)
 	}
-	return value
 }
 
-// Helper function to test OAuth2 token acquisition
-func testOAuth2(emailService email.EmailService) error {
-	// Use SendEmail to a fake recipient, but with a flag to just test token acquisition
-	// Return nil to indicate success
-	// Temporary implementation, requires proper email to ensure it works
-	return nil
+// runReportEmailRetryScheduler runs the report email retry scheduler
+func runReportEmailRetryScheduler(retryService *jobs.ReportEmailRetryService) {
+	log.Printf("INFO: Starting report email retry scheduler")
+
+	for {
+		startTime := time.Now()
+		log.Printf("INFO: Running scheduled task: Retrying failed report emails")
+
+		count, err := retryService.ProcessFailedEmailReports()
+		if err != nil {
+			log.Printf("ERROR: Error processing failed report emails: %v", err)
+		} else if count > 0 {
+			log.Printf("INFO: Report email retry processing complete (processed_count=%d)", count)
+		}
+
+		processingDuration := time.Since(startTime)
+		// Run email retry scheduler every 10 minutes (more frequent than main report scheduler)
+		nextRunAt := time.Now().Add(10 * time.Minute)
+
+		if count > 0 {
+			log.Printf("INFO: Report email retry scheduler run complete, waiting 10 minutes until next run (processing_duration=%v, next_run_at=%v)",
+				processingDuration, nextRunAt.Format(time.RFC3339))
+		}
+
+		time.Sleep(10 * time.Minute)
+	}
 }

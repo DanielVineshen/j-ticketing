@@ -4,7 +4,19 @@ package repositories
 import (
 	"gorm.io/gorm"
 	"j-ticketing/internal/db/models"
+	"time"
 )
+
+// ReportAttachmentRepository interface
+type ReportAttachmentRepository interface {
+	Create(attachment *models.ReportAttachment) error
+	FindByReportID(reportId uint) ([]models.ReportAttachment, error)
+	FindByID(id uint) (*models.ReportAttachment, error)
+	Delete(id uint) error
+	FindByReportAndType(reportId uint, attachmentType string) ([]models.ReportAttachment, error)
+	FindPendingEmails(cutoffTime time.Time) ([]models.ReportAttachment, error)
+	Update(attachment *models.ReportAttachment) error
+}
 
 // ReportAttachmentRepositoryImpl implements ReportAttachmentRepository
 type ReportAttachmentRepositoryImpl struct {
@@ -46,4 +58,19 @@ func (r *ReportAttachmentRepositoryImpl) FindByReportAndType(reportId uint, atta
 	var attachments []models.ReportAttachment
 	err := r.db.Preload("Report").Where("report_id = ? AND type = ?", reportId, attachmentType).Find(&attachments).Error
 	return attachments, err
+}
+
+// FindPendingEmails finds report attachments that haven't been emailed and were created before cutoffTime
+func (r *ReportAttachmentRepositoryImpl) FindPendingEmails(cutoffTime time.Time) ([]models.ReportAttachment, error) {
+	var attachments []models.ReportAttachment
+	err := r.db.Preload("Report").
+		Joins("JOIN Report ON Report.report_id = Report_Attachment.report_id").
+		Where("Report_Attachment.is_email_sent = ? AND Report.frequency != 'one_time' AND Report_Attachment.created_at < ?", false, cutoffTime).
+		Find(&attachments).Error
+	return attachments, err
+}
+
+// Update updates a report attachment
+func (r *ReportAttachmentRepositoryImpl) Update(attachment *models.ReportAttachment) error {
+	return r.db.Save(attachment).Error
 }

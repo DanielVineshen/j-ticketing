@@ -544,13 +544,13 @@ func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []
 	// Create attachment record
 	attachment := &models.ReportAttachment{
 		ReportId:        report.ReportId,
-		Type:            "excel",
+		Type:            report.Type,
 		EmailTo:         report.EmailTo,
 		AttachmentName:  filename,
 		AttachmentPath:  filePath,
 		AttachmentSize:  int64(len(excelFile)),
 		ContentType:     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-		UniqueExtension: randomStr,
+		UniqueExtension: filename,
 		CreatedAt:       time.Now(),
 		UpdatedAt:       time.Now(),
 	}

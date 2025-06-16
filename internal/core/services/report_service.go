@@ -21,6 +21,8 @@ type ReportService struct {
 	reportRepo              repositories.ReportRepository
 	reportAttachmentRepo    repositories.ReportAttachmentRepository
 	orderTicketGroupService *OrderTicketGroupService
+	memberAnalyticsService  *MemberAnalyticsService
+	salesAnalyticsService   *SalesAnalyticsService // Add this
 	excelService            *ExcelService
 	emailService            email.EmailService
 }
@@ -30,6 +32,8 @@ func NewReportService(
 	reportRepo repositories.ReportRepository,
 	reportAttachmentRepo repositories.ReportAttachmentRepository,
 	orderTicketGroupService *OrderTicketGroupService,
+	memberAnalyticsService *MemberAnalyticsService,
+	salesAnalyticsService *SalesAnalyticsService, // Add this parameter
 	excelService *ExcelService,
 	emailService email.EmailService,
 ) *ReportService {
@@ -37,37 +41,11 @@ func NewReportService(
 		reportRepo:              reportRepo,
 		reportAttachmentRepo:    reportAttachmentRepo,
 		orderTicketGroupService: orderTicketGroupService,
+		memberAnalyticsService:  memberAnalyticsService,
+		salesAnalyticsService:   salesAnalyticsService, // Add this
 		excelService:            excelService,
 		emailService:            emailService,
 	}
-}
-
-// CreateReport creates a new report configuration
-func (s *ReportService) CreateReport(req *dto.CreateReportRequest) (*dto.ReportResponse, error) {
-	// Validate data options based on report type
-	if err := s.validateDataOptions(req.Type, req.DataOptions); err != nil {
-		return nil, err
-	}
-
-	// Join data options with semicolon
-	dataOptionsStr := strings.Join(req.DataOptions, ";")
-
-	report := &models.Report{
-		Title:       req.Title,
-		Type:        req.Type,
-		DataOptions: dataOptionsStr,
-		Frequency:   req.Frequency,
-		EmailTo:     req.EmailTo,
-		Desc:        req.Desc,
-		CreatedAt:   time.Now(),
-		UpdatedAt:   time.Now(),
-	}
-
-	if err := s.reportRepo.Create(report); err != nil {
-		return nil, fmt.Errorf("failed to create report: %w", err)
-	}
-
-	return s.convertToReportResponse(report), nil
 }
 
 // GenerateReport generates a report based on configuration and date range
@@ -89,6 +67,10 @@ func (s *ReportService) GenerateReport(req *dto.GenerateReportRequest) (*models.
 	switch report.Type {
 	case "onsite_visitors":
 		reportData, err = s.generateOnsiteVisitorsReport(report, dataOptions, req.StartDate, req.EndDate)
+	case "members":
+		reportData, err = s.generateMembersReport(report, dataOptions, req.StartDate, req.EndDate)
+	case "sales": // Add this case
+		reportData, err = s.generateSalesReport(report, dataOptions, req.StartDate, req.EndDate)
 	default:
 		return nil, fmt.Errorf("unsupported report type: %s", report.Type)
 	}
@@ -115,6 +97,523 @@ func (s *ReportService) GenerateReport(req *dto.GenerateReportRequest) (*models.
 	}
 
 	return attachment, nil
+}
+
+// generateSalesReport generates data for sales report
+func (s *ReportService) generateSalesReport(report *models.Report, dataOptions []string, startDate, endDate string) (*dto.ExcelReportData, error) {
+	reportData := &dto.ExcelReportData{
+		ReportTitle: report.Title,
+		StartDate:   startDate,
+		EndDate:     endDate,
+		DataSets:    []dto.ExcelDataSet{},
+		Summary:     make(map[string]interface{}),
+	}
+
+	for _, option := range dataOptions {
+		switch strings.TrimSpace(option) {
+		case "sales":
+			if err := s.addTotalRevenueData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case "orders":
+			if err := s.addTotalOrdersData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case "average_order_value":
+			if err := s.addAvgOrderValueData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case "top_sales_product":
+			if err := s.addTopSalesProductData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case "sales_by_attraction":
+			if err := s.addSalesByAttractionData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case "sales_by_age_group":
+			if err := s.addSalesByAgeGroupData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case "sales_by_payment_method":
+			if err := s.addSalesByPaymentMethodData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case "sales_by_nationality":
+			if err := s.addSalesByNationalityData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	return reportData, nil
+}
+
+// Sales Analytics Report Methods
+func (s *ReportService) addTotalRevenueData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.salesAnalyticsService.GetTotalRevenue(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	summaryData := []dto.OrderedKeyValue{
+		{Key: "Start Date", Value: startDate},
+		{Key: "End Date", Value: endDate},
+		{Key: "Total Revenue", Value: fmt.Sprintf("RM %.2f", data.SumTotalRevenue)},
+	}
+
+	tableHeaders := []string{"Date", "Revenue"}
+
+	// Daily data table
+	dailyTableData := make([]map[string]interface{}, 0, len(data.RevenueTrend))
+	chartData := make([]map[string]interface{}, 0, len(data.RevenueTrend))
+
+	for _, daily := range data.RevenueTrend {
+		dailyTableData = append(dailyTableData, map[string]interface{}{
+			"Date":    daily.Date,
+			"Revenue": daily.TotalRevenue,
+		})
+
+		chartData = append(chartData, map[string]interface{}{
+			"Date":    daily.Date,
+			"Revenue": daily.TotalRevenue,
+		})
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Total Revenue Analysis",
+		Type:         "table",
+		SummaryData:  summaryData,
+		TableHeaders: tableHeaders,
+		TableData:    dailyTableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType:  "line",
+			XAxis:      "Date",
+			YAxis:      "Revenue",
+			Data:       chartData,
+			SeriesName: "Daily Revenue",
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	reportData.Summary["totalRevenue"] = data.SumTotalRevenue
+
+	return nil
+}
+
+func (s *ReportService) addTotalOrdersData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.salesAnalyticsService.GetTotalOrders(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	summaryData := []dto.OrderedKeyValue{
+		{Key: "Start Date", Value: startDate},
+		{Key: "End Date", Value: endDate},
+		{Key: "Total Orders", Value: data.SumTotalOrders},
+	}
+
+	tableHeaders := []string{"Date", "Orders"}
+
+	// Daily data table
+	dailyTableData := make([]map[string]interface{}, 0, len(data.OrderTrend))
+	chartData := make([]map[string]interface{}, 0, len(data.OrderTrend))
+
+	for _, daily := range data.OrderTrend {
+		dailyTableData = append(dailyTableData, map[string]interface{}{
+			"Date":   daily.Date,
+			"Orders": daily.TotalOrders,
+		})
+
+		chartData = append(chartData, map[string]interface{}{
+			"Date":   daily.Date,
+			"Orders": daily.TotalOrders,
+		})
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Total Orders Analysis",
+		Type:         "table",
+		SummaryData:  summaryData,
+		TableHeaders: tableHeaders,
+		TableData:    dailyTableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType:  "bar",
+			XAxis:      "Date",
+			YAxis:      "Orders",
+			Data:       chartData,
+			SeriesName: "Daily Orders",
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	reportData.Summary["totalOrders"] = data.SumTotalOrders
+
+	return nil
+}
+
+func (s *ReportService) addAvgOrderValueData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.salesAnalyticsService.GetAvgOrderValue(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	summaryData := []dto.OrderedKeyValue{
+		{Key: "Start Date", Value: startDate},
+		{Key: "End Date", Value: endDate},
+		{Key: "Average Order Value", Value: fmt.Sprintf("RM %.2f", data.TotalAvgOrderValue)},
+	}
+
+	tableHeaders := []string{"Date", "Average Order Value"}
+
+	// Daily data table
+	dailyTableData := make([]map[string]interface{}, 0, len(data.AvgOrderValueTrend))
+	chartData := make([]map[string]interface{}, 0, len(data.AvgOrderValueTrend))
+
+	for _, daily := range data.AvgOrderValueTrend {
+		dailyTableData = append(dailyTableData, map[string]interface{}{
+			"Date":                daily.Date,
+			"Average Order Value": daily.AvgOrderValue,
+		})
+
+		chartData = append(chartData, map[string]interface{}{
+			"Date":  daily.Date,
+			"Value": daily.AvgOrderValue,
+		})
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Average Order Value Analysis",
+		Type:         "table",
+		SummaryData:  summaryData,
+		TableHeaders: tableHeaders,
+		TableData:    dailyTableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType:  "line",
+			XAxis:      "Date",
+			YAxis:      "Value",
+			Data:       chartData,
+			SeriesName: "Average Order Value",
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	reportData.Summary["avgOrderValue"] = data.TotalAvgOrderValue
+
+	return nil
+}
+
+func (s *ReportService) addTopSalesProductData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.salesAnalyticsService.GetTopSalesProduct(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	summaryData := []dto.OrderedKeyValue{
+		{Key: "Start Date", Value: startDate},
+		{Key: "End Date", Value: endDate},
+		{Key: "Top Product", Value: data.TopSaleProduct.TicketGroupName},
+		{Key: "Top Product Orders", Value: data.TopSaleProduct.SumTotalOrders},
+	}
+
+	tableHeaders := []string{"Product Name", "Total Quantity", "Total Revenue", "Total Orders"}
+
+	// Product data table
+	tableData := make([]map[string]interface{}, 0, len(data.TopSaleProductTrend))
+	chartData := make([]map[string]interface{}, 0)
+
+	for _, product := range data.TopSaleProductTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Product Name":   product.TicketGroupName,
+			"Total Quantity": product.TotalQuantity,
+			"Total Revenue":  product.TotalRevenue,
+			"Total Orders":   product.TotalOrders,
+		})
+
+		// Only include in chart if there are sales
+		if product.TotalQuantity > 0 {
+			chartData = append(chartData, map[string]interface{}{
+				"Product":  product.TicketGroupName,
+				"Quantity": product.TotalQuantity,
+			})
+		}
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Top Sales Product Analysis",
+		Type:         "table",
+		SummaryData:  summaryData,
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType: "bar",
+			XAxis:     "Product",
+			YAxis:     "Quantity",
+			Data:      chartData,
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	reportData.Summary["topProduct"] = data.TopSaleProduct.TicketGroupName
+
+	return nil
+}
+
+func (s *ReportService) addSalesByAttractionData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.salesAnalyticsService.GetSalesByTicketGroup(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	tableHeaders := []string{"Attraction", "Total Revenue", "Total Orders", "Sales Percentage"}
+
+	// Convert to table data
+	tableData := make([]map[string]interface{}, 0, len(data.TicketGroupTrend))
+	chartData := make([]map[string]interface{}, 0)
+
+	for _, attraction := range data.TicketGroupTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Attraction":       attraction.TicketGroupName,
+			"Total Revenue":    attraction.TotalRevenue,
+			"Total Orders":     attraction.TotalOrders,
+			"Sales Percentage": fmt.Sprintf("%.2f%%", attraction.SalesPercentage),
+		})
+
+		// Only include in chart if there are sales
+		if attraction.TotalOrders > 0 {
+			chartData = append(chartData, map[string]interface{}{
+				"Attraction": attraction.TicketGroupName,
+				"Revenue":    attraction.TotalRevenue,
+			})
+		}
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Sales by Attraction",
+		Type:         "table",
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType: "pie",
+			XAxis:     "Attraction",
+			YAxis:     "Revenue",
+			Data:      chartData,
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	return nil
+}
+
+func (s *ReportService) addSalesByAgeGroupData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.salesAnalyticsService.GetSalesByAgeGroup(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	tableHeaders := []string{"Age Group", "Total Revenue", "Total Orders", "Sales Percentage"}
+
+	// Convert to table data
+	tableData := make([]map[string]interface{}, 0, len(data.SalesByAgeGroupTrend))
+	chartData := make([]map[string]interface{}, 0)
+
+	for _, ageGroup := range data.SalesByAgeGroupTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Age Group":        ageGroup.AgeGroup,
+			"Total Revenue":    ageGroup.TotalRevenue,
+			"Total Orders":     ageGroup.TotalOrders,
+			"Sales Percentage": fmt.Sprintf("%.2f%%", ageGroup.SalesPercentage),
+		})
+
+		// Only include in chart if there are sales
+		if ageGroup.TotalOrders > 0 {
+			chartData = append(chartData, map[string]interface{}{
+				"AgeGroup": ageGroup.AgeGroup,
+				"Revenue":  ageGroup.TotalRevenue,
+			})
+		}
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Sales by Age Group",
+		Type:         "table",
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType: "bar",
+			XAxis:     "AgeGroup",
+			YAxis:     "Revenue",
+			Data:      chartData,
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	return nil
+}
+
+func (s *ReportService) addSalesByPaymentMethodData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.salesAnalyticsService.GetSalesByPaymentMethod(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	tableHeaders := []string{"Payment Method", "Total Revenue", "Total Orders", "Sales Percentage"}
+
+	// Convert to table data
+	tableData := make([]map[string]interface{}, 0, len(data.PaymentMethodTrend))
+	chartData := make([]map[string]interface{}, 0)
+
+	for _, paymentMethod := range data.PaymentMethodTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Payment Method":   paymentMethod.PaymentMethod,
+			"Total Revenue":    paymentMethod.TotalRevenue,
+			"Total Orders":     paymentMethod.TotalOrders,
+			"Sales Percentage": fmt.Sprintf("%.2f%%", paymentMethod.SalesPercentage),
+		})
+
+		chartData = append(chartData, map[string]interface{}{
+			"PaymentMethod": paymentMethod.PaymentMethod,
+			"Revenue":       paymentMethod.TotalRevenue,
+		})
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Sales by Payment Method",
+		Type:         "table",
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType: "pie",
+			XAxis:     "PaymentMethod",
+			YAxis:     "Revenue",
+			Data:      chartData,
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	return nil
+}
+
+func (s *ReportService) addSalesByNationalityData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.salesAnalyticsService.GetSalesByNationality(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	tableHeaders := []string{"Nationality", "Total Revenue", "Total Orders", "Sales Percentage"}
+
+	// Convert to table data
+	tableData := make([]map[string]interface{}, 0, len(data.SalesByNationalityTrend))
+	chartData := make([]map[string]interface{}, 0)
+
+	// Calculate summary data
+	var localRevenue, internationalRevenue float64
+	var localOrders, internationalOrders int
+	var localPercentage, internationalPercentage float64
+
+	for _, nationality := range data.SalesByNationalityTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Nationality":      nationality.Nationality,
+			"Total Revenue":    nationality.TotalRevenue,
+			"Total Orders":     nationality.TotalOrders,
+			"Sales Percentage": fmt.Sprintf("%.2f%%", nationality.SalesPercentage),
+		})
+
+		chartData = append(chartData, map[string]interface{}{
+			"Nationality": nationality.Nationality,
+			"Revenue":     nationality.TotalRevenue,
+		})
+
+		if nationality.Nationality == "Local" {
+			localRevenue = nationality.TotalRevenue
+			localOrders = nationality.TotalOrders
+			localPercentage = nationality.SalesPercentage
+		} else if nationality.Nationality == "International" {
+			internationalRevenue = nationality.TotalRevenue
+			internationalOrders = nationality.TotalOrders
+			internationalPercentage = nationality.SalesPercentage
+		}
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Sales by Nationality",
+		Type:         "table",
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType: "pie",
+			XAxis:     "Nationality",
+			YAxis:     "Revenue",
+			Data:      chartData,
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+
+	reportData.Summary["salesByNationality"] = fmt.Sprintf("Local: RM %.2f (%d orders, %.1f%%), International: RM %.2f (%d orders, %.1f%%)",
+		localRevenue, localOrders, localPercentage,
+		internationalRevenue, internationalOrders, internationalPercentage)
+
+	return nil
+}
+
+// PreviewReport generates preview data without saving files
+func (s *ReportService) PreviewReport(req *dto.GenerateReportRequest) (*dto.ExcelReportData, error) {
+	// Get report configuration
+	report, err := s.reportRepo.FindByID(req.ReportId)
+	if err != nil {
+		return nil, fmt.Errorf("failed to find report: %w", err)
+	}
+	if report == nil {
+		return nil, fmt.Errorf("report not found")
+	}
+
+	// Parse data options
+	dataOptions := strings.Split(report.DataOptions, ";")
+
+	// Generate preview data based on type
+	switch report.Type {
+	case "onsite_visitors":
+		return s.generateOnsiteVisitorsReport(report, dataOptions, req.StartDate, req.EndDate)
+	case "members":
+		return s.generateMembersReport(report, dataOptions, req.StartDate, req.EndDate)
+	case "sales": // Add this case
+		return s.generateSalesReport(report, dataOptions, req.StartDate, req.EndDate)
+	default:
+		return nil, fmt.Errorf("unsupported report type: %s", report.Type)
+	}
+}
+
+// Helper methods
+func (s *ReportService) validateDataOptions(reportType string, dataOptions []string) error {
+	var validOptions []string
+
+	switch reportType {
+	case "onsite_visitors":
+		validOptions = dto.ValidOnsiteVisitorsDataOptions()
+	case "members":
+		validOptions = []string{"new_member_rate", "new_members_vs_churn", "total_members_growth", "members_by_age_group", "members_by_nationality"}
+	case "sales": // Add this case
+		validOptions = []string{"sales", "orders", "average_order_value", "top_sales_product", "sales_by_attraction", "sales_by_age_group", "sales_by_payment_method", "sales_by_nationality"}
+	default:
+		return fmt.Errorf("unsupported report type: %s", reportType)
+	}
+
+	// Check if all provided options are valid
+	for _, option := range dataOptions {
+		valid := false
+		for _, validOption := range validOptions {
+			if option == validOption {
+				valid = true
+				break
+			}
+		}
+		if !valid {
+			return fmt.Errorf("invalid data option '%s' for report type '%s'", option, reportType)
+		}
+	}
+
+	return nil
 }
 
 // generateOnsiteVisitorsReport generates data for onsite visitors report
@@ -159,6 +658,329 @@ func (s *ReportService) generateOnsiteVisitorsReport(report *models.Report, data
 	return reportData, nil
 }
 
+// generateMembersReport generates data for members report
+func (s *ReportService) generateMembersReport(report *models.Report, dataOptions []string, startDate, endDate string) (*dto.ExcelReportData, error) {
+	reportData := &dto.ExcelReportData{
+		ReportTitle: report.Title,
+		StartDate:   startDate,
+		EndDate:     endDate,
+		DataSets:    []dto.ExcelDataSet{},
+		Summary:     make(map[string]interface{}),
+	}
+
+	for _, option := range dataOptions {
+		switch strings.TrimSpace(option) {
+		case "new_member_rate":
+			if err := s.addNewMemberRateData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case "new_members_vs_churn":
+			if err := s.addNewMembersVsChurnData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case "total_members_growth":
+			if err := s.addTotalMembersGrowthData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case "members_by_age_group":
+			if err := s.addMembersByAgeGroupData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case "members_by_nationality":
+			if err := s.addMembersByNationalityData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	return reportData, nil
+}
+
+// Member Analytics Report Methods
+func (s *ReportService) addNewMemberRateData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	// CHANGE: Call GetTotalNewMembers instead of GetTotalMembers
+	data, err := s.memberAnalyticsService.GetTotalNewMembers(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	summaryData := []dto.OrderedKeyValue{
+		{Key: "Start Date", Value: startDate},
+		{Key: "End Date", Value: endDate},
+		{Key: "New Member Percentage", Value: fmt.Sprintf("%.2f%%", data.NewMemberPercentage)},
+		{Key: "Total Members (All Time)", Value: data.SumTotalMembers},
+	}
+
+	tableHeaders := []string{"Date", "New Members", "Day"}
+
+	// Daily data table
+	dailyTableData := make([]map[string]interface{}, 0, len(data.MemberTrend))
+	chartData := make([]map[string]interface{}, 0, len(data.MemberTrend))
+
+	for _, daily := range data.MemberTrend {
+		// Parse date to get day of week
+		parsedDate, _ := time.Parse("2006-01-02", daily.Date)
+		dayOfWeek := parsedDate.Weekday().String()
+
+		dailyTableData = append(dailyTableData, map[string]interface{}{
+			"Date":        daily.Date,
+			"New Members": daily.TotalNewMembers,
+			"Day":         dayOfWeek,
+		})
+
+		chartData = append(chartData, map[string]interface{}{
+			"Date":    daily.Date,
+			"Members": daily.TotalNewMembers,
+		})
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "New Member Rate Analysis",
+		Type:         "table",
+		SummaryData:  summaryData,
+		TableHeaders: tableHeaders,
+		TableData:    dailyTableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType:  "bar",
+			XAxis:      "Date",
+			YAxis:      "Members",
+			Data:       chartData,
+			SeriesName: "Daily New Members",
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	reportData.Summary["newMemberPercentage"] = data.NewMemberPercentage
+	reportData.Summary["totalMembers"] = data.SumTotalMembers
+
+	return nil
+}
+
+func (s *ReportService) addNewMembersVsChurnData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.memberAnalyticsService.GetMembersNetGrowth(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	summaryData := []dto.OrderedKeyValue{
+		{Key: "Start Date", Value: startDate},
+		{Key: "End Date", Value: endDate},
+		{Key: "Total New Members", Value: data.SumTotalNewMembers},
+		{Key: "Total Churned Members", Value: data.SumTotalChurnedMembers},
+		{Key: "Net Growth", Value: data.SumTotalNetGrowth},
+	}
+
+	tableHeaders := []string{"Date", "New Members", "Churned Members", "Net Growth"}
+
+	tableData := make([]map[string]interface{}, 0, len(data.NetGrowthTrend))
+	chartData := make([]map[string]interface{}, 0, len(data.NetGrowthTrend))
+
+	for _, daily := range data.NetGrowthTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Date":            daily.Date,
+			"New Members":     daily.TotalNewMembers,
+			"Churned Members": daily.TotalChurnedMembers,
+			"Net Growth":      daily.NetGrowth,
+		})
+
+		chartData = append(chartData, map[string]interface{}{
+			"Date":            daily.Date,
+			"New Members":     daily.TotalNewMembers,
+			"Churned Members": daily.TotalChurnedMembers,
+			"Net Growth":      daily.NetGrowth,
+		})
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "New Members vs Churn Analysis",
+		Type:         "table",
+		SummaryData:  summaryData,
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType:  "line",
+			XAxis:      "Date",
+			YAxis:      "Members",
+			Data:       chartData,
+			SeriesName: "Members Growth vs Churn",
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	reportData.Summary["netGrowth"] = data.SumTotalNetGrowth
+
+	return nil
+}
+
+func (s *ReportService) addTotalMembersGrowthData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	// CHANGE: Call GetTotalMembers (which is now the growth analysis)
+	data, err := s.memberAnalyticsService.GetTotalMembers(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	summaryData := []dto.OrderedKeyValue{
+		{Key: "Start Date", Value: startDate},
+		{Key: "End Date", Value: endDate},
+		{Key: "Current Period Members", Value: data.CurrentPeriodMembers},
+		{Key: "Previous Period Members", Value: data.PreviousPeriodMembers},
+		{Key: "Growth Percentage", Value: fmt.Sprintf("%.2f%%", data.GrowthPercentage)},
+	}
+
+	tableHeaders := []string{"Date", "Cumulative Members"}
+
+	tableData := make([]map[string]interface{}, 0, len(data.GrowthTrend))
+	chartData := make([]map[string]interface{}, 0, len(data.GrowthTrend))
+
+	for _, daily := range data.GrowthTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Date":               daily.Date,
+			"Cumulative Members": daily.CumulativeMembers,
+		})
+
+		chartData = append(chartData, map[string]interface{}{
+			"Date":    daily.Date,
+			"Members": daily.CumulativeMembers,
+		})
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Total Members Growth Analysis",
+		Type:         "table",
+		SummaryData:  summaryData,
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType:  "line",
+			XAxis:      "Date",
+			YAxis:      "Members",
+			Data:       chartData,
+			SeriesName: "Cumulative Members Growth",
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	reportData.Summary["growthPercentage"] = data.GrowthPercentage
+
+	return nil
+}
+
+func (s *ReportService) addMembersByAgeGroupData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.memberAnalyticsService.GetMembersByAgeGroup(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	tableHeaders := []string{"Age Group", "Total Members", "Percentage"}
+
+	tableData := make([]map[string]interface{}, 0, len(data.MembersByAgeGroupTrend))
+	chartData := make([]map[string]interface{}, 0)
+
+	for _, ageGroup := range data.MembersByAgeGroupTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Age Group":     ageGroup.AgeGroup,
+			"Total Members": ageGroup.TotalMembers,
+			"Percentage":    fmt.Sprintf("%.2f%%", ageGroup.MembersPercentage),
+		})
+
+		// Only include in chart if there are members
+		if ageGroup.TotalMembers > 0 {
+			chartData = append(chartData, map[string]interface{}{
+				"AgeGroup": ageGroup.AgeGroup,
+				"Members":  ageGroup.TotalMembers,
+			})
+		}
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Members by Age Group",
+		Type:         "table",
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType: "pie",
+			XAxis:     "AgeGroup",
+			YAxis:     "Members",
+			Data:      chartData,
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+
+	// Calculate total for summary
+	totalMembers := 0
+	for _, ageGroup := range data.MembersByAgeGroupTrend {
+		totalMembers += ageGroup.TotalMembers
+	}
+	reportData.Summary["membersByAgeGroup"] = fmt.Sprintf("Total: %d members across %d age groups", totalMembers, len(data.MembersByAgeGroupTrend))
+
+	return nil
+}
+
+func (s *ReportService) addMembersByNationalityData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.memberAnalyticsService.GetMembersByNationality(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	tableHeaders := []string{"Nationality", "Total Members", "Percentage"}
+
+	tableData := make([]map[string]interface{}, 0, len(data.MembersByNationalityTrend))
+	chartData := make([]map[string]interface{}, 0)
+
+	for _, nationality := range data.MembersByNationalityTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Nationality":   nationality.Nationality,
+			"Total Members": nationality.TotalMembers,
+			"Percentage":    fmt.Sprintf("%.2f%%", nationality.MembersPercentage),
+		})
+
+		// Only include in chart if there are members
+		if nationality.TotalMembers > 0 {
+			chartData = append(chartData, map[string]interface{}{
+				"Nationality": nationality.Nationality,
+				"Members":     nationality.TotalMembers,
+			})
+		}
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Members by Nationality",
+		Type:         "table",
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType: "bar",
+			XAxis:     "Nationality",
+			YAxis:     "Members",
+			Data:      chartData,
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+
+	// Calculate breakdown for summary
+	var localMembers, internationalMembers int
+	var localPercentage, internationalPercentage float64
+
+	for _, nationality := range data.MembersByNationalityTrend {
+		if nationality.Nationality == "Local" {
+			localMembers = nationality.TotalMembers
+			localPercentage = nationality.MembersPercentage
+		} else if nationality.Nationality == "International" {
+			internationalMembers = nationality.TotalMembers
+			internationalPercentage = nationality.MembersPercentage
+		}
+	}
+
+	reportData.Summary["membersByNationality"] = fmt.Sprintf("Local: %d (%.1f%%), International: %d (%.1f%%)",
+		localMembers, localPercentage,
+		internationalMembers, internationalPercentage)
+
+	return nil
+}
+
+// Existing onsite visitors methods
 func (s *ReportService) addTotalOnsiteVisitorsData(reportData *dto.ExcelReportData, startDate, endDate string) error {
 	// Get data from service - returns *OrderDateRangeResponse
 	data, err := s.orderTicketGroupService.GetTotalOnsiteVisitorsWithinRange(startDate, endDate)
@@ -489,32 +1311,32 @@ func (s *ReportService) addVisitorsByNationalityData(reportData *dto.ExcelReport
 	return nil
 }
 
-// Helper methods
-func (s *ReportService) validateDataOptions(reportType string, dataOptions []string) error {
-	var validOptions []string
-
-	switch reportType {
-	case "onsite_visitors":
-		validOptions = dto.ValidOnsiteVisitorsDataOptions()
-	default:
-		return fmt.Errorf("unsupported report type: %s", reportType)
+// CreateReport creates a new report configuration
+func (s *ReportService) CreateReport(req *dto.CreateReportRequest) (*dto.ReportResponse, error) {
+	// Validate data options based on report type
+	if err := s.validateDataOptions(req.Type, req.DataOptions); err != nil {
+		return nil, err
 	}
 
-	// Check if all provided options are valid
-	for _, option := range dataOptions {
-		valid := false
-		for _, validOption := range validOptions {
-			if option == validOption {
-				valid = true
-				break
-			}
-		}
-		if !valid {
-			return fmt.Errorf("invalid data option '%s' for report type '%s'", option, reportType)
-		}
+	// Join data options with semicolon
+	dataOptionsStr := strings.Join(req.DataOptions, ";")
+
+	report := &models.Report{
+		Title:       req.Title,
+		Type:        req.Type,
+		DataOptions: dataOptionsStr,
+		Frequency:   req.Frequency,
+		EmailTo:     req.EmailTo,
+		Desc:        req.Desc,
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
 	}
 
-	return nil
+	if err := s.reportRepo.Create(report); err != nil {
+		return nil, fmt.Errorf("failed to create report: %w", err)
+	}
+
+	return s.convertToReportResponse(report), nil
 }
 
 func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []byte, startDate, endDate string) (*models.ReportAttachment, error) {
@@ -698,29 +1520,6 @@ func (s *ReportService) GetReportAttachments(reportId uint) ([]dto.ReportAttachm
 		}
 	}
 	return responses, nil
-}
-
-// PreviewReport generates preview data without saving files
-func (s *ReportService) PreviewReport(req *dto.GenerateReportRequest) (*dto.ExcelReportData, error) {
-	// Get report configuration
-	report, err := s.reportRepo.FindByID(req.ReportId)
-	if err != nil {
-		return nil, fmt.Errorf("failed to find report: %w", err)
-	}
-	if report == nil {
-		return nil, fmt.Errorf("report not found")
-	}
-
-	// Parse data options
-	dataOptions := strings.Split(report.DataOptions, ";")
-
-	// Generate preview data based on type
-	switch report.Type {
-	case "onsite_visitors":
-		return s.generateOnsiteVisitorsReport(report, dataOptions, req.StartDate, req.EndDate)
-	default:
-		return nil, fmt.Errorf("unsupported report type: %s", report.Type)
-	}
 }
 
 func (s *ReportService) convertToReportResponse(report *models.Report) *dto.ReportResponse {

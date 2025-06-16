@@ -21,7 +21,7 @@ func NewMemberAnalyticsHandler(memberAnalyticsService *service.MemberAnalyticsSe
 	}
 }
 
-// GetTotalMembers handles GET /api/analytics/totalMembers
+// GetTotalMembers handles GET /api/analytics/totalMembers (renamed from the old one)
 func (h *MemberAnalyticsHandler) GetTotalMembers(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.MemberAnalyticsRequest
@@ -46,11 +46,48 @@ func (h *MemberAnalyticsHandler) GetTotalMembers(c *fiber.Ctx) error {
 		})
 	}
 
-	// Get total members from service
-	response, err := h.memberAnalyticsService.GetTotalMembers(req.StartDate, req.EndDate)
+	// Get total members growth from service (this is now the growth analysis)
+	response, err := h.memberAnalyticsService.GetTotalMembersGrowth(req.StartDate, req.EndDate)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{
-			"error":   "Failed to retrieve total members",
+			"error":   "Failed to retrieve total members growth",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(models.NewBaseSuccessResponse(response))
+}
+
+// GetTotalNewMembers handles GET /api/analytics/totalNewMembers (renamed from old totalMembers)
+func (h *MemberAnalyticsHandler) GetTotalNewMembers(c *fiber.Ctx) error {
+	// Parse and validate request
+	var req dto.MemberAnalyticsRequest
+	if err := c.QueryParser(&req); err != nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid request parameters",
+			"message": err.Error(),
+		})
+	}
+
+	// Validate request
+	if err := req.Validate(); err != nil {
+		if validationErr, ok := err.(*errors.ValidationError); ok {
+			return c.Status(http.StatusBadRequest).JSON(fiber.Map{
+				"error":  "Validation failed",
+				"fields": validationErr.FieldErrors,
+			})
+		}
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Validation failed",
+			"message": err.Error(),
+		})
+	}
+
+	// Get total new members from service (this was the old totalMembers logic)
+	response, err := h.memberAnalyticsService.GetTotalNewMembers(req.StartDate, req.EndDate)
+	if err != nil {
+		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to retrieve total new members",
 			"message": err.Error(),
 		})
 	}

@@ -28,6 +28,19 @@ type NetGrowthTrend struct {
 	NetGrowth           int    `json:"netGrowth"`
 }
 
+// TotalMembersGrowthResponse represents the response for total members growth API
+type TotalMembersGrowthResponse struct {
+	CurrentPeriodMembers  int                  `json:"currentPeriodMembers"`
+	PreviousPeriodMembers int                  `json:"previousPeriodMembers"`
+	GrowthPercentage      float64              `json:"growthPercentage"`
+	GrowthTrend           []MembersGrowthTrend `json:"growthTrend"`
+}
+
+type MembersGrowthTrend struct {
+	Date              string `json:"date"`
+	CumulativeMembers int    `json:"cumulativeMembers"`
+}
+
 // MembersByAgeGroupResponse represents the response for members by age group API
 type MembersByAgeGroupResponse struct {
 	MembersByAgeGroupTrend []AgeGroupTrend `json:"membersByAgeGroupTrend"`

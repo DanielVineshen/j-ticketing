@@ -23,8 +23,60 @@ func NewMemberAnalyticsService(
 	}
 }
 
-// GetTotalMembers retrieves total members analysis
-func (s *MemberAnalyticsService) GetTotalMembers(startDate, endDate string) (*dto.TotalMembersResponse, error) {
+// GetTotalMembers retrieves total members growth analysis (renamed from GetTotalMembersGrowth)
+func (s *MemberAnalyticsService) GetTotalMembers(startDate, endDate string) (*dto.TotalMembersGrowthResponse, error) {
+	// Validate date range
+	if err := s.validateDateRange(startDate, endDate); err != nil {
+		return nil, err
+	}
+
+	// Calculate the previous period dates
+	start, _ := time.Parse(utils.DateOnlyFormat, startDate)
+	end, _ := time.Parse(utils.DateOnlyFormat, endDate)
+
+	// Calculate the duration of the current period
+	duration := end.Sub(start)
+
+	// Calculate previous period dates
+	prevEnd := start.AddDate(0, 0, -1)  // Day before current start
+	prevStart := prevEnd.Add(-duration) // Same duration back
+
+	prevStartDate := prevStart.Format(utils.DateOnlyFormat)
+	prevEndDate := prevEnd.Format(utils.DateOnlyFormat)
+
+	// Get members for current period
+	currentPeriodMembers, err := s.getMembersInDateRange(startDate, endDate)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get current period members: %w", err)
+	}
+
+	// Get members for previous period
+	previousPeriodMembers, err := s.getMembersInDateRange(prevStartDate, prevEndDate)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get previous period members: %w", err)
+	}
+
+	// Calculate growth percentage
+	var growthPercentage float64
+	if len(previousPeriodMembers) > 0 {
+		growthPercentage = math.Round(((float64(len(currentPeriodMembers))-float64(len(previousPeriodMembers)))/float64(len(previousPeriodMembers)))*100*100) / 100
+	} else if len(currentPeriodMembers) > 0 {
+		growthPercentage = 100.0 // 100% growth if previous period had 0 members
+	}
+
+	// Generate growth trend (cumulative members over time)
+	growthTrend := s.generateMembersGrowthTrend(startDate, endDate)
+
+	return &dto.TotalMembersGrowthResponse{
+		CurrentPeriodMembers:  len(currentPeriodMembers),
+		PreviousPeriodMembers: len(previousPeriodMembers),
+		GrowthPercentage:      growthPercentage,
+		GrowthTrend:           growthTrend,
+	}, nil
+}
+
+// GetTotalNewMembers retrieves total new members analysis (renamed from old GetTotalMembers)
+func (s *MemberAnalyticsService) GetTotalNewMembers(startDate, endDate string) (*dto.TotalMembersResponse, error) {
 	// Validate date range
 	if err := s.validateDateRange(startDate, endDate); err != nil {
 		return nil, err
@@ -378,4 +430,87 @@ func (s *MemberAnalyticsService) generateNationalityTrend(allMembers []models.Cu
 	}
 
 	return nationalityTrend
+}
+
+// GetTotalMembersGrowth retrieves total members growth analysis comparing current period with previous period
+func (s *MemberAnalyticsService) GetTotalMembersGrowth(startDate, endDate string) (*dto.TotalMembersGrowthResponse, error) {
+	// Validate date range
+	if err := s.validateDateRange(startDate, endDate); err != nil {
+		return nil, err
+	}
+
+	// Calculate the previous period dates
+	start, _ := time.Parse(utils.DateOnlyFormat, startDate)
+	end, _ := time.Parse(utils.DateOnlyFormat, endDate)
+
+	// Calculate the duration of the current period
+	duration := end.Sub(start)
+
+	// Calculate previous period dates
+	prevEnd := start.AddDate(0, 0, -1)  // Day before current start
+	prevStart := prevEnd.Add(-duration) // Same duration back
+
+	prevStartDate := prevStart.Format(utils.DateOnlyFormat)
+	prevEndDate := prevEnd.Format(utils.DateOnlyFormat)
+
+	// Get members for current period
+	currentPeriodMembers, err := s.getMembersInDateRange(startDate, endDate)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get current period members: %w", err)
+	}
+
+	// Get members for previous period
+	previousPeriodMembers, err := s.getMembersInDateRange(prevStartDate, prevEndDate)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get previous period members: %w", err)
+	}
+
+	// Calculate growth percentage
+	var growthPercentage float64
+	if len(previousPeriodMembers) > 0 {
+		growthPercentage = math.Round(((float64(len(currentPeriodMembers))-float64(len(previousPeriodMembers)))/float64(len(previousPeriodMembers)))*100*100) / 100
+	} else if len(currentPeriodMembers) > 0 {
+		growthPercentage = 100.0 // 100% growth if previous period had 0 members
+	}
+
+	// Generate growth trend (cumulative members over time)
+	growthTrend := s.generateMembersGrowthTrend(startDate, endDate)
+
+	return &dto.TotalMembersGrowthResponse{
+		CurrentPeriodMembers:  len(currentPeriodMembers),
+		PreviousPeriodMembers: len(previousPeriodMembers),
+		GrowthPercentage:      growthPercentage,
+		GrowthTrend:           growthTrend,
+	}, nil
+}
+
+// generateMembersGrowthTrend generates cumulative members growth trend
+func (s *MemberAnalyticsService) generateMembersGrowthTrend(startDate, endDate string) []dto.MembersGrowthTrend {
+	// Get all members
+	allMembers, err := s.getAllMembers()
+	if err != nil {
+		return []dto.MembersGrowthTrend{}
+	}
+
+	// Generate date range
+	dates := s.generateDateRange(startDate, endDate)
+	var growthTrend []dto.MembersGrowthTrend
+
+	for _, date := range dates {
+		// Count cumulative members up to this date
+		cumulativeMembers := 0
+		for _, member := range allMembers {
+			memberDate := s.extractDateFromCreatedAt(member.CreatedAt)
+			if memberDate != "" && memberDate <= date {
+				cumulativeMembers++
+			}
+		}
+
+		growthTrend = append(growthTrend, dto.MembersGrowthTrend{
+			Date:              date,
+			CumulativeMembers: cumulativeMembers,
+		})
+	}
+
+	return growthTrend
 }

@@ -159,7 +159,7 @@ func main() {
 	generalService := service.NewGeneralService(generalRepo)
 	orderTicketGroupService := service.NewOrderTicketGroupService(orderTicketGroupRepo, ticketGroupRepo)
 	excelService := service.NewExcelService()
-	reportService := service.NewReportService(reportRepo, reportAttachmentRepo, orderTicketGroupService, excelService, emailService)
+	reportService := service.NewReportService(reportRepo, reportAttachmentRepo, orderTicketGroupService, memberAnalyticsService, salesAnalyticsService, excelService, emailService)
 
 	// Initialize handlers
 	memberAnalyticsHandler := handlers.NewMemberAnalyticsHandler(memberAnalyticsService)

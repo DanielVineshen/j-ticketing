@@ -16,7 +16,12 @@ func SetupMemberAnalyticsRoutes(app *fiber.App, memberAnalyticsHandler *handlers
 	analytics.Get("/totalMembers",
 		middleware.Protected(jwtService),
 		middleware.HasAnyRole("ADMIN", "MEMBER", "SYSADMIN"),
-		memberAnalyticsHandler.GetTotalMembers)
+		memberAnalyticsHandler.GetTotalMembers) // Growth analysis
+
+	analytics.Get("/totalNewMembers",
+		middleware.Protected(jwtService),
+		middleware.HasAnyRole("ADMIN", "MEMBER", "SYSADMIN"),
+		memberAnalyticsHandler.GetTotalNewMembers) // New members rate
 
 	analytics.Get("/membersNetGrowth",
 		middleware.Protected(jwtService),

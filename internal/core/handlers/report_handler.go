@@ -3,12 +3,13 @@ package handlers
 
 import (
 	"fmt"
-	"github.com/gofiber/fiber/v2"
 	dto "j-ticketing/internal/core/dto/report"
 	services "j-ticketing/internal/core/services"
 	"j-ticketing/pkg/models"
 	"j-ticketing/pkg/validation"
 	"strconv"
+
+	"github.com/gofiber/fiber/v2"
 )
 
 // ReportHandler handles report-related HTTP requests
@@ -260,7 +261,7 @@ func (h *ReportHandler) GetValidDataOptions(c *fiber.Ctx) error {
 		// Add when implemented
 		validOptions = []string{"sales", "orders", "average_order_value", "top_sales_product", "sales_by_attraction", "sales_by_age_group", "sales_by_payment_method", "sales_by_nationality"}
 	case "members":
-		// Add when implemented
+		// Updated with actual member analytics options
 		validOptions = []string{"new_member_rate", "new_members_vs_churn", "total_members_growth", "members_by_age_group", "members_by_nationality"}
 	case "online_visitors":
 		// Add when implemented

@@ -464,8 +464,6 @@ func (s *ReportProcessingService) generateEmailBody(report *models.Report, start
 				</div>
 
 				<p>The attached Excel file contains all the requested data and analytics for the specified period.</p>
-				
-				<p><strong>Note:</strong> This is an automated report. If you have any questions about the data or need additional analysis, please contact our support team.</p>
 			</div>
 			<div class="footer">
 				<p>This is an automated message from the Johor Ticketing System</p>

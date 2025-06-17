@@ -105,7 +105,7 @@ func (r *ReportRepositoryImpl) FindReportsDueForProcessing(frequency string, hou
 		timeThreshold := time.Now().Add(-time.Duration(hoursAgo) * time.Hour)
 		query = query.Where(
 			"last_date_sent IS NULL OR last_date_sent < ?",
-			timeThreshold.Format("2006-01-02 15:04:05"), timeThreshold.Format("2006-01-02 15:04:05"),
+			timeThreshold.Format("2006-01-02 15:04:05"),
 		)
 	}
 

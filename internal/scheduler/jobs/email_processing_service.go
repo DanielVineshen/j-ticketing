@@ -3,12 +3,14 @@ package jobs
 
 import (
 	"fmt"
+	"j-ticketing/internal/core/dto/payment"
 	services "j-ticketing/internal/core/services"
 	"j-ticketing/internal/db/models"
 	"j-ticketing/internal/db/repositories"
 	"j-ticketing/pkg/email"
 	"j-ticketing/pkg/utils"
 	"log"
+	"strings"
 )
 
 // EmailProcessingService handles processing of ticket orders
@@ -68,15 +70,11 @@ func (s *EmailProcessingService) ProcessPendingOrders() (int, error) {
 
 // processOrder processes a single order
 func (s *EmailProcessingService) processOrder(order *models.OrderTicketGroup) error {
-	log.Printf("Processing order %v", order)
+	log.Printf("Processing ticket group order ID: %v", order.TicketGroupId)
 
 	orderTicketInfos, err := s.orderTicketInfoRepo.FindByOrderTicketGroupID(order.OrderTicketGroupId)
 	if err != nil {
 		return fmt.Errorf("error finding order ticker infos to process: %w", err)
-	}
-
-	if orderTicketInfos[0].EncryptedId == "" {
-
 	}
 
 	ticketGroup, err := s.ticketGroupService.GetTicketGroup(order.TicketGroupId)
@@ -86,19 +84,61 @@ func (s *EmailProcessingService) processOrder(order *models.OrderTicketGroup) er
 
 	var orderItems []email.OrderInfo
 	var ticketInfos []email.TicketInfo
-	if ticketGroup.IsTicketInternal {
-		_, orderItems, ticketInfos, err = s.paymentService.GenerateInternalQRCodes(order.OrderNo)
-	} else {
-		// Only call the Zoo API if payment was successful
-		order, orderItems, ticketInfos, err = s.paymentService.PostToZooAPI(order.OrderNo)
-		if err != nil {
-			log.Printf("Error posting to Johor Zoo API: %v", err)
+	if orderTicketInfos[0].EncryptedId == "" {
+		if ticketGroup.IsTicketInternal {
+			_, orderItems, ticketInfos, err = s.paymentService.GenerateInternalQRCodes(order.OrderNo)
 		} else {
-			err = s.orderService.CreateOrderTicketLog("order", "QR Code Assigned", "Order was assigned with qr codes for each ticket", "QR Service", order)
+			// Only call the Zoo API if payment was successful
+			order, orderItems, ticketInfos, err = s.paymentService.PostToZooAPI(order.OrderNo)
 			if err != nil {
+				// Check if the error message contains "Expired transaction date."
+				if strings.Contains(err.Error(), "Expired transaction date.") && order != nil {
+					log.Printf("Order %s has expired transaction date, handling expired transaction logic", order.OrderNo)
+
+					//err = s.orderService.CreateOrderTicketLog("order", "Transaction Expired", "Order transaction date has expired", "QR Service", order)
+					//if err != nil {
+					//	log.Printf("Failed to create order ticket log for expired transaction: %v", err)
+					//}
+
+					// Sent as email true as there is no point in trying to get expired qr codes
+					order.IsEmailSent = true
+					err := s.orderTicketGroupRepo.Update(order)
+					if err != nil {
+						return err
+					}
+
+					// Skip further processing for this order
+					return fmt.Errorf("transaction date expired for order %s", order.OrderNo)
+				}
+
+				log.Printf("Error posting to Johor Zoo API: %v", err)
 				return err
+			} else {
+				err = s.orderService.CreateOrderTicketLog("order", "QR Code Assigned", "Order was assigned with qr codes for each ticket", "QR Service", order)
+				if err != nil {
+					return err
+				}
 			}
 		}
+	} else {
+		log.Printf("Ticket group qr codes has already been processed and will be skipped")
+		var zooTicketInfos []payment.ZooTicketInfo
+		for _, ticket := range orderTicketInfos {
+			zooTicketInfos = append(zooTicketInfos, payment.ZooTicketInfo{
+				TWBID:       ticket.Twbid.String,
+				ItemId:      ticket.ItemId,
+				EncryptedID: ticket.EncryptedId,
+				AdmitDate:   ticket.AdmitDate,
+				UnitPrice:   fmt.Sprintf("%.2f", ticket.UnitPrice),
+				ItemDesc:    ticket.ItemDesc1,
+				ItemDesc2:   ticket.ItemDesc2,
+				ItemDesc3:   ticket.ItemDesc3,
+			})
+		}
+
+		ticketInfos = s.paymentService.ConvertZooTicketsToTicketInfo(zooTicketInfos, order.LangChosen)
+
+		orderItems = s.paymentService.ConvertZooTicketsToOrderItems(zooTicketInfos, order.LangChosen)
 	}
 
 	total := utils.CalculateOrderTotal(orderItems)

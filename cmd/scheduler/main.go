@@ -236,12 +236,12 @@ func runTicketEmailRetryScheduler(emailService *jobs.EmailProcessingService) {
 		}
 
 		processingDuration := time.Since(startTime)
-		nextRunAt := time.Now().Add(2 * time.Minute)
+		nextRunAt := time.Now().Add(5 * time.Minute)
 
-		log.Printf("INFO: Email scheduler run complete, waiting 2 minutes until next run (processing_duration=%v, next_run_at=%v)",
+		log.Printf("INFO: Email scheduler run complete, waiting 5 minutes until next run (processing_duration=%v, next_run_at=%v)",
 			processingDuration, nextRunAt.Format(time.RFC3339))
 
-		time.Sleep(2 * time.Minute)
+		time.Sleep(5 * time.Minute)
 	}
 }
 

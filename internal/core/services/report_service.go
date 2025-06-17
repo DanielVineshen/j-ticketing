@@ -1369,6 +1369,7 @@ func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []
 	// Create attachment record
 	attachment := &models.ReportAttachment{
 		ReportId:        report.ReportId,
+		Title:           report.Title,
 		Type:            report.Type,
 		EmailTo:         report.EmailTo,
 		AttachmentName:  filename,
@@ -1377,6 +1378,7 @@ func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []
 		ContentType:     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 		UniqueExtension: filename,
 		IsEmailSent:     isEmailSent,
+		GeneratedDate:   time.Now().Format("2006-01-02"),
 		CreatedAt:       time.Now(),
 		UpdatedAt:       time.Now(),
 	}
@@ -1515,12 +1517,14 @@ func (s *ReportService) GetReportAttachments(reportId uint) ([]dto.ReportAttachm
 	for i, att := range attachments {
 		responses[i] = dto.ReportAttachmentResponse{
 			ReportAttachmentId: att.ReportAttachmentId,
+			Title:              att.Title,
 			Type:               att.Type,
 			EmailTo:            att.EmailTo,
 			AttachmentName:     att.AttachmentName,
 			AttachmentPath:     att.AttachmentPath,
 			AttachmentSize:     att.AttachmentSize,
 			ContentType:        att.ContentType,
+			GeneratedDate:      att.GeneratedDate,
 			CreatedAt:          att.CreatedAt,
 		}
 	}
@@ -1538,12 +1542,14 @@ func (s *ReportService) GetAllReportAttachments() ([]dto.ReportAttachmentRespons
 	for i, att := range attachments {
 		responses[i] = dto.ReportAttachmentResponse{
 			ReportAttachmentId: att.ReportAttachmentId,
+			Title:              att.Title,
 			Type:               att.Type,
 			EmailTo:            att.EmailTo,
 			AttachmentName:     att.AttachmentName,
 			AttachmentPath:     att.AttachmentPath,
 			AttachmentSize:     att.AttachmentSize,
 			ContentType:        att.ContentType,
+			GeneratedDate:      att.GeneratedDate,
 			CreatedAt:          att.CreatedAt,
 		}
 	}
@@ -1598,12 +1604,14 @@ func (s *ReportService) convertToReportResponse(report *models.Report) *dto.Repo
 	for i, att := range report.ReportAttachments {
 		attachments[i] = dto.ReportAttachmentResponse{
 			ReportAttachmentId: att.ReportAttachmentId,
+			Title:              att.Title,
 			Type:               att.Type,
 			EmailTo:            att.EmailTo,
 			AttachmentName:     att.AttachmentName,
 			AttachmentPath:     att.AttachmentPath,
 			AttachmentSize:     att.AttachmentSize,
 			ContentType:        att.ContentType,
+			GeneratedDate:      att.GeneratedDate,
 			CreatedAt:          att.CreatedAt,
 		}
 	}

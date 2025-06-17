@@ -41,11 +41,13 @@ type ReportResponse struct {
 
 type ReportAttachmentResponse struct {
 	ReportAttachmentId uint      `json:"reportAttachmentId"`
+	Title              string    `json:"title"`
 	Type               string    `json:"type"`
 	EmailTo            string    `json:"emailTo"`
 	AttachmentName     string    `json:"attachmentName"`
 	AttachmentPath     string    `json:"attachmentPath"`
 	AttachmentSize     int64     `json:"attachmentSize"`
+	GeneratedDate      string    `json:"generatedDate"`
 	ContentType        string    `json:"contentType"`
 	CreatedAt          time.Time `json:"createdAt"`
 }

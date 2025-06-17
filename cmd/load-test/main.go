@@ -202,7 +202,7 @@ func fetchAvailableTickets(config LoadTestConfig) error {
 
 	// Create HTTP client with timeout
 	client := &http.Client{
-		Timeout: 30 * time.Second,
+		Timeout: 60 * time.Second,
 	}
 
 	// Make the request
@@ -385,7 +385,7 @@ func makeRequest(config LoadTestConfig, request CreateFreeOrderRequest) (int, st
 
 	// Create HTTP client with timeout
 	client := &http.Client{
-		Timeout: 60 * time.Second,
+		Timeout: 120 * time.Second,
 	}
 
 	// Make the request

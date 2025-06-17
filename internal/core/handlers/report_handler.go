@@ -258,19 +258,16 @@ func (h *ReportHandler) GetValidDataOptions(c *fiber.Ctx) error {
 		})
 	}
 
-	var validOptions []string
+	var validOptions []dto.DataOption
 	switch reportType {
 	case "onsite_visitors":
-		validOptions = dto.ValidOnsiteVisitorsDataOptions()
+		validOptions = dto.ValidOnsiteVisitorsDataOptionsWithLabels()
 	case "sales":
-		// Add when implemented
-		validOptions = []string{"sales", "orders", "average_order_value", "top_sales_product", "sales_by_attraction", "sales_by_age_group", "sales_by_payment_method", "sales_by_nationality"}
+		validOptions = dto.ValidSalesDataOptionsWithLabels()
 	case "members":
-		// Updated with actual member analytics options
-		validOptions = []string{"new_member_rate", "new_members_vs_churn", "total_members_growth", "members_by_age_group", "members_by_nationality"}
+		validOptions = dto.ValidMembersDataOptionsWithLabels()
 	case "online_visitors":
-		// Add when implemented
-		validOptions = []string{"total_unique_visitors", "peak_time_analysis", "average_session_durations", "new_vs_returning_visitors", "visitors_by_device"}
+		validOptions = dto.ValidOnlineVisitorsDataOptionsWithLabels()
 	default:
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"error": "Invalid report type",

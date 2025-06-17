@@ -50,30 +50,6 @@ type ReportAttachmentResponse struct {
 	CreatedAt          time.Time `json:"createdAt"`
 }
 
-// OnsiteVisitors data options enum
-type OnsiteVisitorsDataOption string
-
-const (
-	TotalOnsiteVisitors    OnsiteVisitorsDataOption = "total_onsite_visitors"
-	NewVsReturningVisitors OnsiteVisitorsDataOption = "new_vs_returning_visitors"
-	AveragePeakDayAnalysis OnsiteVisitorsDataOption = "average_peak_day_analysis"
-	VisitorsByAttraction   OnsiteVisitorsDataOption = "visitors_by_attraction"
-	VisitorsByAgeGroup     OnsiteVisitorsDataOption = "visitors_by_age_group"
-	VisitorsByNationality  OnsiteVisitorsDataOption = "visitors_by_nationality"
-)
-
-// ValidOnsiteVisitorsDataOptions returns all valid options for onsite_visitors type
-func ValidOnsiteVisitorsDataOptions() []string {
-	return []string{
-		string(TotalOnsiteVisitors),
-		string(NewVsReturningVisitors),
-		string(AveragePeakDayAnalysis),
-		string(VisitorsByAttraction),
-		string(VisitorsByAgeGroup),
-		string(VisitorsByNationality),
-	}
-}
-
 // GenerateReportRequest represents the request to generate a report
 type GenerateReportRequest struct {
 	ReportId  uint   `json:"reportId" validate:"required"`

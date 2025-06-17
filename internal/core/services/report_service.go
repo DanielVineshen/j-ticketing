@@ -77,6 +77,65 @@ func (s *ReportService) CreateReport(req *dto.CreateReportRequest) (*dto.ReportR
 	return s.convertToReportResponse(report), nil
 }
 
+// PreviewReport generates preview data without saving files
+func (s *ReportService) PreviewReport(req *dto.GenerateReportRequest) (*dto.ExcelReportData, error) {
+	// Get report configuration
+	report, err := s.reportRepo.FindByID(req.ReportId)
+	if err != nil {
+		return nil, fmt.Errorf("failed to find report: %w", err)
+	}
+	if report == nil {
+		return nil, fmt.Errorf("report not found")
+	}
+
+	// Parse data options
+	dataOptions := strings.Split(report.DataOptions, ";")
+
+	// Generate preview data based on type
+	switch report.Type {
+	case "onsite_visitors":
+		return s.generateOnsiteVisitorsReport(report, dataOptions, req.StartDate, req.EndDate)
+	case "members":
+		return s.generateMembersReport(report, dataOptions, req.StartDate, req.EndDate)
+	case "sales": // Add this case
+		return s.generateSalesReport(report, dataOptions, req.StartDate, req.EndDate)
+	default:
+		return nil, fmt.Errorf("unsupported report type: %s", report.Type)
+	}
+}
+
+// Helper methods
+func (s *ReportService) validateDataOptions(reportType string, dataOptions []string) error {
+	var validOptions []string
+
+	switch reportType {
+	case "onsite_visitors":
+		validOptions = dto.ValidOnsiteVisitorsDataOptions()
+	case "members":
+		validOptions = dto.ValidMembersDataOptions()
+	case "sales":
+		validOptions = dto.ValidSalesDataOptions()
+	default:
+		return fmt.Errorf("unsupported report type: %s", reportType)
+	}
+
+	// Check if all provided options are valid
+	for _, option := range dataOptions {
+		valid := false
+		for _, validOption := range validOptions {
+			if option == validOption {
+				valid = true
+				break
+			}
+		}
+		if !valid {
+			return fmt.Errorf("invalid data option '%s' for report type '%s'", option, reportType)
+		}
+	}
+
+	return nil
+}
+
 // GenerateReport generates a report based on configuration and date range
 func (s *ReportService) GenerateReport(req *dto.GenerateReportRequest) (*models.ReportAttachment, error) {
 	// Get report configuration
@@ -140,35 +199,35 @@ func (s *ReportService) generateSalesReport(report *models.Report, dataOptions [
 
 	for _, option := range dataOptions {
 		switch strings.TrimSpace(option) {
-		case "sales":
+		case string(dto.Sales):
 			if err := s.addTotalRevenueData(reportData, startDate, endDate); err != nil {
 				return nil, err
 			}
-		case "orders":
+		case string(dto.Orders):
 			if err := s.addTotalOrdersData(reportData, startDate, endDate); err != nil {
 				return nil, err
 			}
-		case "average_order_value":
+		case string(dto.AverageOrderValue):
 			if err := s.addAvgOrderValueData(reportData, startDate, endDate); err != nil {
 				return nil, err
 			}
-		case "top_sales_product":
+		case string(dto.TopSalesProduct):
 			if err := s.addTopSalesProductData(reportData, startDate, endDate); err != nil {
 				return nil, err
 			}
-		case "sales_by_attraction":
+		case string(dto.SalesByAttraction):
 			if err := s.addSalesByAttractionData(reportData, startDate, endDate); err != nil {
 				return nil, err
 			}
-		case "sales_by_age_group":
+		case string(dto.SalesByAgeGroup):
 			if err := s.addSalesByAgeGroupData(reportData, startDate, endDate); err != nil {
 				return nil, err
 			}
-		case "sales_by_payment_method":
+		case string(dto.SalesByPaymentMethod):
 			if err := s.addSalesByPaymentMethodData(reportData, startDate, endDate); err != nil {
 				return nil, err
 			}
-		case "sales_by_nationality":
+		case string(dto.SalesByNationality):
 			if err := s.addSalesByNationalityData(reportData, startDate, endDate); err != nil {
 				return nil, err
 			}
@@ -586,107 +645,6 @@ func (s *ReportService) addSalesByNationalityData(reportData *dto.ExcelReportDat
 	return nil
 }
 
-// PreviewReport generates preview data without saving files
-func (s *ReportService) PreviewReport(req *dto.GenerateReportRequest) (*dto.ExcelReportData, error) {
-	// Get report configuration
-	report, err := s.reportRepo.FindByID(req.ReportId)
-	if err != nil {
-		return nil, fmt.Errorf("failed to find report: %w", err)
-	}
-	if report == nil {
-		return nil, fmt.Errorf("report not found")
-	}
-
-	// Parse data options
-	dataOptions := strings.Split(report.DataOptions, ";")
-
-	// Generate preview data based on type
-	switch report.Type {
-	case "onsite_visitors":
-		return s.generateOnsiteVisitorsReport(report, dataOptions, req.StartDate, req.EndDate)
-	case "members":
-		return s.generateMembersReport(report, dataOptions, req.StartDate, req.EndDate)
-	case "sales": // Add this case
-		return s.generateSalesReport(report, dataOptions, req.StartDate, req.EndDate)
-	default:
-		return nil, fmt.Errorf("unsupported report type: %s", report.Type)
-	}
-}
-
-// Helper methods
-func (s *ReportService) validateDataOptions(reportType string, dataOptions []string) error {
-	var validOptions []string
-
-	switch reportType {
-	case "onsite_visitors":
-		validOptions = dto.ValidOnsiteVisitorsDataOptions()
-	case "members":
-		validOptions = []string{"new_member_rate", "new_members_vs_churn", "total_members_growth", "members_by_age_group", "members_by_nationality"}
-	case "sales": // Add this case
-		validOptions = []string{"sales", "orders", "average_order_value", "top_sales_product", "sales_by_attraction", "sales_by_age_group", "sales_by_payment_method", "sales_by_nationality"}
-	default:
-		return fmt.Errorf("unsupported report type: %s", reportType)
-	}
-
-	// Check if all provided options are valid
-	for _, option := range dataOptions {
-		valid := false
-		for _, validOption := range validOptions {
-			if option == validOption {
-				valid = true
-				break
-			}
-		}
-		if !valid {
-			return fmt.Errorf("invalid data option '%s' for report type '%s'", option, reportType)
-		}
-	}
-
-	return nil
-}
-
-// generateOnsiteVisitorsReport generates data for onsite visitors report
-func (s *ReportService) generateOnsiteVisitorsReport(report *models.Report, dataOptions []string, startDate, endDate string) (*dto.ExcelReportData, error) {
-	reportData := &dto.ExcelReportData{
-		ReportTitle: report.Title,
-		StartDate:   startDate,
-		EndDate:     endDate,
-		DataSets:    []dto.ExcelDataSet{},
-		Summary:     make(map[string]interface{}),
-	}
-
-	for _, option := range dataOptions {
-		switch strings.TrimSpace(option) {
-		case string(dto.TotalOnsiteVisitors):
-			if err := s.addTotalOnsiteVisitorsData(reportData, startDate, endDate); err != nil {
-				return nil, err
-			}
-		case string(dto.NewVsReturningVisitors):
-			if err := s.addNewVsReturningVisitorsData(reportData, startDate, endDate); err != nil {
-				return nil, err
-			}
-		case string(dto.AveragePeakDayAnalysis):
-			if err := s.addAveragePeakDayAnalysisData(reportData, startDate, endDate); err != nil {
-				return nil, err
-			}
-		case string(dto.VisitorsByAttraction):
-			if err := s.addVisitorsByAttractionData(reportData, startDate, endDate); err != nil {
-				return nil, err
-			}
-		case string(dto.VisitorsByAgeGroup):
-			if err := s.addVisitorsByAgeGroupData(reportData, startDate, endDate); err != nil {
-				return nil, err
-			}
-		case string(dto.VisitorsByNationality):
-			if err := s.addVisitorsByNationalityData(reportData, startDate, endDate); err != nil {
-				return nil, err
-			}
-		}
-	}
-
-	return reportData, nil
-}
-
 // generateMembersReport generates data for members report
 func (s *ReportService) generateMembersReport(report *models.Report, dataOptions []string, startDate, endDate string) (*dto.ExcelReportData, error) {
 	reportData := &dto.ExcelReportData{
@@ -699,23 +657,23 @@ func (s *ReportService) generateMembersReport(report *models.Report, dataOptions
 
 	for _, option := range dataOptions {
 		switch strings.TrimSpace(option) {
-		case "new_member_rate":
+		case string(dto.NewMemberRate):
 			if err := s.addNewMemberRateData(reportData, startDate, endDate); err != nil {
 				return nil, err
 			}
-		case "new_members_vs_churn":
+		case string(dto.NewMembersVsChurn):
 			if err := s.addNewMembersVsChurnData(reportData, startDate, endDate); err != nil {
 				return nil, err
 			}
-		case "total_members_growth":
+		case string(dto.TotalMembersGrowth):
 			if err := s.addTotalMembersGrowthData(reportData, startDate, endDate); err != nil {
 				return nil, err
 			}
-		case "members_by_age_group":
+		case string(dto.MembersByAgeGroup):
 			if err := s.addMembersByAgeGroupData(reportData, startDate, endDate); err != nil {
 				return nil, err
 			}
-		case "members_by_nationality":
+		case string(dto.MembersByNationality):
 			if err := s.addMembersByNationalityData(reportData, startDate, endDate); err != nil {
 				return nil, err
 			}
@@ -1009,7 +967,48 @@ func (s *ReportService) addMembersByNationalityData(reportData *dto.ExcelReportD
 	return nil
 }
 
-// Existing onsite visitors methods
+// generateOnsiteVisitorsReport generates data for onsite visitors report
+func (s *ReportService) generateOnsiteVisitorsReport(report *models.Report, dataOptions []string, startDate, endDate string) (*dto.ExcelReportData, error) {
+	reportData := &dto.ExcelReportData{
+		ReportTitle: report.Title,
+		StartDate:   startDate,
+		EndDate:     endDate,
+		DataSets:    []dto.ExcelDataSet{},
+		Summary:     make(map[string]interface{}),
+	}
+
+	for _, option := range dataOptions {
+		switch strings.TrimSpace(option) {
+		case string(dto.TotalOnsiteVisitors):
+			if err := s.addTotalOnsiteVisitorsData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case string(dto.NewVsReturningVisitors):
+			if err := s.addNewVsReturningVisitorsData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case string(dto.AveragePeakDayAnalysis):
+			if err := s.addAveragePeakDayAnalysisData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case string(dto.VisitorsByAttraction):
+			if err := s.addVisitorsByAttractionData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case string(dto.VisitorsByAgeGroup):
+			if err := s.addVisitorsByAgeGroupData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case string(dto.VisitorsByNationality):
+			if err := s.addVisitorsByNationalityData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	return reportData, nil
+}
+
 func (s *ReportService) addTotalOnsiteVisitorsData(reportData *dto.ExcelReportData, startDate, endDate string) error {
 	// Get data from service - returns *OrderDateRangeResponse
 	data, err := s.orderTicketGroupService.GetTotalOnsiteVisitorsWithinRange(startDate, endDate)

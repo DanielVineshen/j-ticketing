@@ -174,7 +174,7 @@ func (s *ReportService) GenerateReport(req *dto.GenerateReportRequest) (*models.
 	}
 
 	// Save file and create attachment record
-	attachment, err := s.saveReportAttachment(report, excelFile, req.StartDate, req.EndDate)
+	attachment, err := s.saveReportAttachment(report, excelFile, req.StartDate, req.EndDate, req.Mode)
 	if err != nil {
 		return nil, fmt.Errorf("failed to save report attachment: %w", err)
 	}
@@ -1339,7 +1339,7 @@ func (s *ReportService) addVisitorsByNationalityData(reportData *dto.ExcelReport
 	return nil
 }
 
-func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []byte, startDate, endDate string) (*models.ReportAttachment, error) {
+func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []byte, startDate, endDate string, mode string) (*models.ReportAttachment, error) {
 	// Generate unique filename
 	timestamp := time.Now().Format("20060102_150405")
 	randomStr := s.generateRandomString(8)
@@ -1363,6 +1363,11 @@ func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []
 		return nil, fmt.Errorf("failed to save excel file: %w", err)
 	}
 
+	isEmailSent := false
+	if mode == "local_download" {
+		isEmailSent = true
+	}
+
 	// Create attachment record
 	attachment := &models.ReportAttachment{
 		ReportId:        report.ReportId,
@@ -1373,6 +1378,7 @@ func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []
 		AttachmentSize:  int64(len(excelFile)),
 		ContentType:     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 		UniqueExtension: filename,
+		IsEmailSent:     isEmailSent,
 		CreatedAt:       time.Now(),
 		UpdatedAt:       time.Now(),
 	}

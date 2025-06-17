@@ -71,10 +71,19 @@ func (r *ReportAttachmentRepositoryImpl) FindByReportAndType(reportId uint, atta
 func (r *ReportAttachmentRepositoryImpl) FindPendingEmails(cutoffTime time.Time) ([]models.ReportAttachment, error) {
 	var attachments []models.ReportAttachment
 	err := r.db.Preload("Report").
-		Where("is_email_sent = ? AND created_at < ?", false, cutoffTime).
+		Joins("JOIN Report ON Report.report_id = Report_Attachment.report_id").
+		Where("Report_Attachment.is_email_sent = ? AND Report_Attachment.created_at < ? AND Report.frequency != 'one_time'", false, cutoffTime).
 		Find(&attachments).Error
 	return attachments, err
 }
+
+//func (r *ReportAttachmentRepositoryImpl) FindPendingEmails(cutoffTime time.Time) ([]models.ReportAttachment, error) {
+//	var attachments []models.ReportAttachment
+//	err := r.db.Preload("Report").
+//		Where("is_email_sent = ? AND created_at < ?", false, cutoffTime).
+//		Find(&attachments).Error
+//	return attachments, err
+//}
 
 // Update updates a report attachment
 func (r *ReportAttachmentRepositoryImpl) Update(attachment *models.ReportAttachment) error {

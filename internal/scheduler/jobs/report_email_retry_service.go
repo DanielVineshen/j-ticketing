@@ -45,11 +45,8 @@ func NewReportEmailRetryService(
 func (s *ReportEmailRetryService) ProcessFailedEmailReports() (int, error) {
 	log.Printf("Starting failed report email processing")
 
-	// Get current time in Malaysia timezone
-	currentTime, err := utils.GetCurrentMalaysiaTime()
-	if err != nil {
-		return 0, fmt.Errorf("failed to get current Malaysia time: %w", err)
-	}
+	// Use UTC time for UTC field comparison
+	currentTime := time.Now().UTC()
 
 	// Find attachments that need email retry (created more than 5 minutes ago and not emailed)
 	cutoffTime := currentTime.Add(-5 * time.Minute)

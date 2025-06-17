@@ -55,6 +55,7 @@ type GenerateReportRequest struct {
 	ReportId  uint   `json:"reportId" validate:"required"`
 	StartDate string `json:"startDate" validate:"required"` // YYYY-MM-DD format
 	EndDate   string `json:"endDate" validate:"required"`   // YYYY-MM-DD format
+	Mode      string `json:"mode"`                          // only used for testing - set to 'local_download' if testing, else leave as empty
 }
 
 // ExcelReportData represents the structure for Excel data

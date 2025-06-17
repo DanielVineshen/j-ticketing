@@ -46,7 +46,6 @@ type authService struct {
 	refreshTokenTTL int64
 }
 
-// NewAuthService creates a new authentication service
 func NewAuthService(
 	jwtService jwt.JWTService,
 	adminRepo repositories.AdminRepository,
@@ -66,25 +65,20 @@ func NewAuthService(
 	}
 }
 
-// LoginAdmin handles admin login authentication
 func (s *authService) LoginAdmin(username, password string) (*dto.TokenResponse, error) {
-	// Find admin by username
 	admin, err := s.adminRepo.FindByUsername(username)
 	if err != nil {
 		return nil, errors.New("invalid credentials")
 	}
 
-	// Validate password
 	if err := bcrypt.CompareHashAndPassword([]byte(admin.Password), []byte(password)); err != nil {
 		return nil, errors.New("invalid credentials")
 	}
 
-	// Check if customer is disabled
 	if admin.IsDisabled {
 		return nil, errors.New("account is disabled")
 	}
 
-	// Create user claims
 	userClaims := &dto.UserClaims{
 		UserID:   strconv.FormatUint(uint64(admin.AdminId), 10),
 		Username: admin.Username,
@@ -94,7 +88,6 @@ func (s *authService) LoginAdmin(username, password string) (*dto.TokenResponse,
 		Roles:    []string{admin.Role},
 	}
 
-	// Generate tokens
 	accessToken, err := s.jwtService.GenerateToken(userClaims, false)
 	if err != nil {
 		return nil, err
@@ -105,7 +98,6 @@ func (s *authService) LoginAdmin(username, password string) (*dto.TokenResponse,
 		return nil, err
 	}
 
-	// Create user info for response
 	userInfo := dto.UserInfo{
 		AdminID:    admin.AdminId,
 		Username:   admin.Username,
@@ -125,25 +117,20 @@ func (s *authService) LoginAdmin(username, password string) (*dto.TokenResponse,
 	}, nil
 }
 
-// LoginCustomer handles customer login authentication
 func (s *authService) LoginCustomer(email, password string) (*dto.TokenResponse, error) {
-	// Find customer by email
 	customer, err := s.customerRepo.FindByEmail(email)
 	if err != nil {
 		return nil, errors.New("invalid credentials")
 	}
 
-	// Check if customer is disabled
 	if customer.IsDisabled {
 		return nil, errors.New("account is disabled")
 	}
 
-	// Validate password
 	if err := bcrypt.CompareHashAndPassword([]byte(customer.Password.String), []byte(password)); err != nil {
 		return nil, errors.New("invalid credentials")
 	}
 
-	// Create user claims
 	userClaims := &dto.UserClaims{
 		UserID:   customer.CustId,
 		Username: customer.Email, // Using email as username for customers
@@ -153,7 +140,6 @@ func (s *authService) LoginCustomer(email, password string) (*dto.TokenResponse,
 		Roles:    []string{"CUSTOMER"},
 	}
 
-	// Generate tokens
 	accessToken, err := s.jwtService.GenerateToken(userClaims, false)
 	if err != nil {
 		return nil, err
@@ -164,7 +150,6 @@ func (s *authService) LoginCustomer(email, password string) (*dto.TokenResponse,
 		return nil, err
 	}
 
-	// Create user info for response
 	userInfo := dto.UserInfo{
 		CustID:           customer.CustId,
 		Email:            customer.Email,
@@ -184,9 +169,7 @@ func (s *authService) LoginCustomer(email, password string) (*dto.TokenResponse,
 	}, nil
 }
 
-// ValidateToken validates a JWT token
 func (s *authService) ValidateToken(token string) (bool, error) {
-	// First validate the token cryptographically
 	claims, err := s.jwtService.ValidateToken(token)
 	if err != nil {
 		return false, err
@@ -195,7 +178,6 @@ func (s *authService) ValidateToken(token string) (bool, error) {
 	// Get the identifier to use for token lookup
 	lookupID := claims.Username
 
-	// Check if token exists in database
 	_, err = s.tokenRepo.FindByUserIdAndAccessToken(lookupID, token)
 	if err != nil {
 		return false, err
@@ -204,9 +186,7 @@ func (s *authService) ValidateToken(token string) (bool, error) {
 	return true, nil
 }
 
-// RefreshToken refreshes an access token using a refresh token
 func (s *authService) RefreshToken(refreshToken string) (*dto.TokenResponse, error) {
-	// Validate refresh token cryptographically
 	claims, err := s.jwtService.ValidateToken(refreshToken)
 	if err != nil {
 		fmt.Printf("Refresh token failed JWT validation: %v\n", err)
@@ -217,21 +197,18 @@ func (s *authService) RefreshToken(refreshToken string) (*dto.TokenResponse, err
 	lookupID := claims.Username
 	fmt.Printf("Refreshing token for user: %s\n", lookupID)
 
-	// Check if refresh token exists in database
 	dbToken, err := s.tokenRepo.FindByUserIdAndRefreshToken(lookupID, refreshToken)
 	if err != nil {
 		fmt.Printf("Refresh token not found in database for user %s: %v\n", lookupID, err)
 		return nil, errors.New("invalid refresh token")
 	}
 
-	// Generate new access token
 	accessToken, err := s.jwtService.GenerateToken(claims, false)
 	if err != nil {
 		fmt.Printf("Error generating new access token: %v\n", err)
 		return nil, err
 	}
 
-	// Update the token in the database
 	dbToken.AccessToken = accessToken
 	dbToken.UpdatedAt = time.Now()
 	if err := s.tokenRepo.UpdateToken(dbToken); err != nil {
@@ -241,15 +218,12 @@ func (s *authService) RefreshToken(refreshToken string) (*dto.TokenResponse, err
 		fmt.Printf("Successfully updated access token for user %s\n", lookupID)
 	}
 
-	// Create the appropriate response based on user type
 	if claims.UserType == "admin" {
-		// Find admin by username
 		admin, err := s.adminRepo.FindByUsername(claims.Username)
 		if err != nil {
 			return nil, errors.New("invalid credentials -> name")
 		}
 
-		// Create user info for response
 		userInfo := dto.UserInfo{
 			AdminID:  admin.AdminId,
 			Username: admin.Username,
@@ -265,18 +239,15 @@ func (s *authService) RefreshToken(refreshToken string) (*dto.TokenResponse, err
 			User:         userInfo,
 		}, nil
 	} else {
-		// Find customer by email
 		customer, err := s.customerRepo.FindByEmail(claims.Username)
 		if err != nil {
 			return nil, errors.New("invalid credentials")
 		}
 
-		// Check if customer is disabled
 		if customer.IsDisabled {
 			return nil, errors.New("account is disabled")
 		}
 
-		// Create user info for response
 		userInfo := dto.UserInfo{
 			CustID:           customer.CustId,
 			Email:            customer.Email,
@@ -297,9 +268,7 @@ func (s *authService) RefreshToken(refreshToken string) (*dto.TokenResponse, err
 	}
 }
 
-// SaveToken saves a token to the database
 func (s *authService) SaveToken(userID, userType, accessToken, refreshToken, ipAddress, userAgent string) error {
-	// Check how many tokens the user already has
 	count, err := s.tokenRepo.CountByUserId(userID)
 	if err != nil {
 		fmt.Printf("Error counting tokens for user %s: %v\n", userID, err)
@@ -325,7 +294,6 @@ func (s *authService) SaveToken(userID, userType, accessToken, refreshToken, ipA
 		}
 	}
 
-	// Create the new token
 	token := &coremodels.Token{
 		UserId:       userID,
 		UserType:     userType,
@@ -337,7 +305,6 @@ func (s *authService) SaveToken(userID, userType, accessToken, refreshToken, ipA
 		UpdatedAt:    time.Now(),
 	}
 
-	// Create the token in the database
 	err = s.tokenRepo.Create(token)
 	if err != nil {
 		fmt.Printf("Error creating token for user %s: %v\n", userID, err)
@@ -348,26 +315,21 @@ func (s *authService) SaveToken(userID, userType, accessToken, refreshToken, ipA
 	return nil
 }
 
-// RevokeToken revokes a token (for logout)
 func (s *authService) RevokeToken(userID, accessToken string) error {
 	return s.tokenRepo.DeleteByUserIdAndAccessToken(userID, accessToken)
 }
 
-// CreateCustomer creates a new customer
 func (s *authService) CreateCustomer(req *dto.CreateCustomerRequest) (*coremodels.Customer, error) {
-	// Check if email already exists
 	existingCustomer, err := s.customerRepo.FindByEmail(req.Email)
 	if err == nil && existingCustomer != nil {
 		return nil, errors.New("email already exists")
 	}
 
-	// Generate a unique customer ID
 	custID, err := util.GenerateCustomerID("CUST")
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate customer ID: %w", err)
 	}
 
-	// Hash the password if provided
 	var hashedPassword sql.NullString
 	if req.Password != "" {
 		pwHash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
@@ -377,7 +339,6 @@ func (s *authService) CreateCustomer(req *dto.CreateCustomerRequest) (*coremodel
 		hashedPassword = sql.NullString{String: string(pwHash), Valid: true}
 	}
 
-	// Create customer model
 	customer := &coremodels.Customer{
 		CustId:           custID,
 		Email:            req.Email,
@@ -390,7 +351,6 @@ func (s *authService) CreateCustomer(req *dto.CreateCustomerRequest) (*coremodel
 		UpdatedAt:        time.Now(),
 	}
 
-	// Save to database
 	if err := s.customerRepo.Create(customer); err != nil {
 		return nil, fmt.Errorf("failed to create customer: %w", err)
 	}
@@ -401,9 +361,7 @@ func (s *authService) CreateCustomer(req *dto.CreateCustomerRequest) (*coremodel
 	return customer, nil
 }
 
-// ResetPassword resets a customer's password
 func (s *authService) ResetCustomerPassword(email string) (*coremodels.Customer, *dto.PasswordChangeResult, error) {
-	// Find customer by email
 	customer, err := s.customerRepo.FindByEmail(email)
 
 	// If customer doesn't exist, return success anyway (security measure)
@@ -415,19 +373,16 @@ func (s *authService) ResetCustomerPassword(email string) (*coremodels.Customer,
 			}, nil
 	}
 
-	// Generate a new random password (12 characters)
 	newPassword, err := util.GenerateRandomPassword(12)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to generate password: %w", err)
 	}
 
-	// Hash the new password
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to hash password: %w", err)
 	}
 
-	// Update customer's password
 	customer.Password = sql.NullString{String: string(hashedPassword), Valid: true}
 	customer.UpdatedAt = time.Now()
 
@@ -435,7 +390,6 @@ func (s *authService) ResetCustomerPassword(email string) (*coremodels.Customer,
 		return nil, nil, fmt.Errorf("failed to update customer password: %w", err)
 	}
 
-	// Send email with the new password
 	err = s.emailService.SendPasswordResetEmail(email, newPassword)
 	if err != nil {
 		log.Printf("Failed to send password reset email to %s: %v", email, err)
@@ -449,9 +403,7 @@ func (s *authService) ResetCustomerPassword(email string) (*coremodels.Customer,
 		}, nil
 }
 
-// ResetPassword resets a admin's password
 func (s *authService) ResetAdminPassword(email string) (*coremodels.Admin, *dto.PasswordChangeResult, error) {
-	// Find customer by email
 	admin, err := s.adminRepo.FindByEmail(email)
 
 	// If customer doesn't exist, return success anyway (security measure)
@@ -463,19 +415,16 @@ func (s *authService) ResetAdminPassword(email string) (*coremodels.Admin, *dto.
 			}, nil
 	}
 
-	// Generate a new random password (12 characters)
 	newPassword, err := util.GenerateRandomPassword(12)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to generate password: %w", err)
 	}
 
-	// Hash the new password
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to hash password: %w", err)
 	}
 
-	// Update customer's password
 	admin.Password = string(hashedPassword)
 	admin.UpdatedAt = time.Now()
 
@@ -483,7 +432,6 @@ func (s *authService) ResetAdminPassword(email string) (*coremodels.Admin, *dto.
 		return nil, nil, fmt.Errorf("failed to update admin password: %w", err)
 	}
 
-	// Send email with the new password
 	err = s.emailService.SendPasswordResetEmail(email, newPassword)
 	if err != nil {
 		log.Printf("Failed to send password reset email to %s: %v", email, err)

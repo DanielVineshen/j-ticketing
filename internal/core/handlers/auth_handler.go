@@ -14,7 +14,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-// AuthHandler handles authentication related HTTP requests
 type AuthHandler struct {
 	authService         service.AuthService
 	emailService        email.EmailService
@@ -22,7 +21,6 @@ type AuthHandler struct {
 	notificationService service.NotificationService
 }
 
-// NewAuthHandler creates a new authentication handler
 func NewAuthHandler(authService service.AuthService, emailService email.EmailService, customerService service.CustomerService, notificationService service.NotificationService) *AuthHandler {
 	return &AuthHandler{
 		authService:         authService,
@@ -44,7 +42,6 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 
 	// Validate the request
 	if err := req.Validate(); err != nil {
-		// For now, just use a simple error message
 		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
 			"Validation failed: "+err.Error(), nil,
 		))
@@ -83,7 +80,6 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 	// Use the username from the request instead
 	userID := req.Username
 
-	// Save token to database
 	if err := h.authService.SaveToken(
 		userID,
 		req.UserType,

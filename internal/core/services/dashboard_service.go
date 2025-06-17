@@ -30,7 +30,6 @@ func NewDashboardService(
 	}
 }
 
-// OrderAnalysis represents the order analysis data structure
 type OrderAnalysis struct {
 	TotalSumOrders int          `json:"totalSumOrders"`
 	TotalSumAmount float64      `json:"totalSumAmount"`
@@ -42,14 +41,12 @@ type OrderTrend struct {
 	TrendResults []OrderTrendData `json:"trendResults"`
 }
 
-// Separate structs for different trend types
 type OrderTrendData struct {
 	Date        string   `json:"date"`
 	TotalOrders *int     `json:"totalOrders,omitempty"`
 	TotalAmount *float64 `json:"totalAmount,omitempty"`
 }
 
-// ProductAnalysis represents the product analysis data structure
 type ProductAnalysis struct {
 	TotalTicketGroup   int            `json:"totalTicketGroup"`
 	TotalSumTicketSold int            `json:"totalSumTicketSold"`
@@ -66,7 +63,6 @@ type ProductTrendData struct {
 	QuantitySold int    `json:"quantitySold"`
 }
 
-// CustomerAnalysis represents the customer analysis data structure
 type CustomerAnalysis struct {
 	TotalCustomers int             `json:"totalCustomers"`
 	TotalMembers   int             `json:"totalMembers"`
@@ -83,7 +79,6 @@ type CustomerTrendData struct {
 	Total int    `json:"total"`
 }
 
-// NotificationAnalysis represents the notification analysis data structure
 type NotificationAnalysis struct {
 	TotalNotifications       int                   `json:"totalNotifications"`
 	TotalUnreadNotifications int                   `json:"totalUnreadNotifications"`
@@ -102,14 +97,11 @@ type NotificationLogData struct {
 	IsDeleted      bool   `json:"isDeleted"`
 }
 
-// GetDashboardAnalysis retrieves all dashboard analysis data
 func (s *DashboardService) GetDashboardAnalysis(startDate, endDate string) (map[string]interface{}, error) {
-	// Validate date format and range
 	if err := s.validateDateRange(startDate, endDate); err != nil {
 		return nil, err
 	}
 
-	// Get all analysis data concurrently
 	orderAnalysis, err := s.getOrderAnalysis(startDate, endDate)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get order analysis: %w", err)
@@ -130,7 +122,6 @@ func (s *DashboardService) GetDashboardAnalysis(startDate, endDate string) (map[
 		return nil, fmt.Errorf("failed to get notification analysis: %w", err)
 	}
 
-	// Return the actual objects, not JSON strings
 	return map[string]interface{}{
 		"ordersAnalysis":   orderAnalysis,
 		"productAnalysis":  productAnalysis,
@@ -139,9 +130,7 @@ func (s *DashboardService) GetDashboardAnalysis(startDate, endDate string) (map[
 	}, nil
 }
 
-// validateDateRange validates the date format and ensures endDate is after startDate
 func (s *DashboardService) validateDateRange(startDate, endDate string) error {
-	// Parse dates using the expected format
 	start, err := time.Parse(utils.DateOnlyFormat, startDate)
 	if err != nil {
 		return fmt.Errorf("invalid startDate format. Expected yyyy-MM-dd, got: %s", startDate)
@@ -159,9 +148,7 @@ func (s *DashboardService) validateDateRange(startDate, endDate string) error {
 	return nil
 }
 
-// getOrderAnalysis retrieves order analysis data
 func (s *DashboardService) getOrderAnalysis(startDate, endDate string) (*OrderAnalysis, error) {
-	// Get all orders within the date range with success status
 	orders, err := s.orderRepo.FindByDateRange("", startDate, endDate)
 	if err != nil {
 		return nil, err
@@ -192,9 +179,7 @@ func (s *DashboardService) getOrderAnalysis(startDate, endDate string) (*OrderAn
 	}, nil
 }
 
-// getProductAnalysis retrieves product analysis data
 func (s *DashboardService) getProductAnalysis(startDate, endDate string) (*ProductAnalysis, error) {
-	// Get ALL ticket groups (not filtered by creation date)
 	allTicketGroups, err := s.ticketGroupRepo.FindAll()
 	if err != nil {
 		return nil, err
@@ -260,9 +245,7 @@ func (s *DashboardService) getProductAnalysis(startDate, endDate string) (*Produ
 	}, nil
 }
 
-// getCustomerAnalysis retrieves customer analysis data
 func (s *DashboardService) getCustomerAnalysis(startDate, endDate string) (*CustomerAnalysis, error) {
-	// Get all customers ordered by creation date
 	allCustomers, err := s.customerRepo.FindAll()
 	if err != nil {
 		return nil, err
@@ -305,7 +288,6 @@ func (s *DashboardService) getCustomerAnalysis(startDate, endDate string) (*Cust
 	}, nil
 }
 
-// getNotificationAnalysis retrieves notification analysis data
 func (s *DashboardService) getNotificationAnalysis(startDate, endDate string) (*NotificationAnalysis, error) {
 	// Get total count of all notifications (read + unread)
 	totalCount, err := s.notificationRepo.CountAll()
@@ -322,7 +304,7 @@ func (s *DashboardService) getNotificationAnalysis(startDate, endDate string) (*
 	// Count total unread notifications
 	totalUnreadCount := len(unreadNotifications)
 
-	// Limit to latest 10 notifications for logs (they're already ordered by created_at DESC)
+	// Limit to latest 10 notifications for logs (ordered by created_at DESC)
 	var notificationsForLogs []models.Notification
 	if len(unreadNotifications) > 10 {
 		notificationsForLogs = unreadNotifications[:10]
@@ -330,7 +312,6 @@ func (s *DashboardService) getNotificationAnalysis(startDate, endDate string) (*
 		notificationsForLogs = unreadNotifications
 	}
 
-	// Convert to response format
 	notificationLogs := make([]NotificationLogData, 0, len(notificationsForLogs))
 	for _, notification := range notificationsForLogs {
 		performedBy := ""

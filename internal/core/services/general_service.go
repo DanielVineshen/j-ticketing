@@ -13,13 +13,11 @@ import (
 	"time"
 )
 
-// GeneralService handles operations related to general settings management
 type GeneralService struct {
 	generalRepo *repositories.GeneralRepository
 	fileUtil    *utils.FileUtil
 }
 
-// NewGeneralService creates a new general service
 func NewGeneralService(generalRepo *repositories.GeneralRepository) *GeneralService {
 	return &GeneralService{
 		generalRepo: generalRepo,
@@ -27,7 +25,6 @@ func NewGeneralService(generalRepo *repositories.GeneralRepository) *GeneralServ
 	}
 }
 
-// GetGeneralSettings retrieves the general settings
 func (s *GeneralService) GetGeneralSettings() (*dto.GeneralResponse, error) {
 	generalModel, err := s.generalRepo.FindFirst()
 	if err != nil {
@@ -99,7 +96,6 @@ func (s *GeneralService) GetGeneralSettings() (*dto.GeneralResponse, error) {
 	return response, nil
 }
 func (s *GeneralService) FindGeneralSettings() (*models.General, error) {
-	// Find existing general settings
 	existingGeneral, err := s.generalRepo.FindFirst()
 	if err != nil {
 		return nil, errors.New("general settings not found")
@@ -108,9 +104,7 @@ func (s *GeneralService) FindGeneralSettings() (*models.General, error) {
 	return existingGeneral, nil
 }
 
-// UpdateGeneralSettings updates the general settings
 func (s *GeneralService) UpdateGeneralSettings(request *dto.UpdateGeneralRequest, file *multipart.FileHeader) error {
-	// Find existing general settings
 	existingGeneral, err := s.generalRepo.FindFirst()
 	if err != nil {
 		return errors.New("general settings not found")
@@ -121,13 +115,11 @@ func (s *GeneralService) UpdateGeneralSettings(request *dto.UpdateGeneralRequest
 
 	// Handle file upload if new file is provided
 	if file != nil {
-		// Get storage path
 		storagePath := os.Getenv("GENERAL_STORAGE_PATH")
 		if storagePath == "" {
 			return errors.New("GENERAL_STORAGE_PATH environment variable not set")
 		}
 
-		// Upload new file
 		uniqueFileName, err = s.fileUtil.UploadAttachmentFile(file, storagePath)
 		if err != nil {
 			return err
@@ -147,7 +139,6 @@ func (s *GeneralService) UpdateGeneralSettings(request *dto.UpdateGeneralRequest
 	existingGeneral.TimeZone = request.TimeZone
 	existingGeneral.UpdatedAt = time.Now()
 
-	// Save to database
 	if err := s.generalRepo.Update(existingGeneral); err != nil {
 		// Delete new file if database update fails
 		if uniqueFileName != "" {
@@ -170,9 +161,7 @@ func (s *GeneralService) UpdateGeneralSettings(request *dto.UpdateGeneralRequest
 	return nil
 }
 
-// GetImageInfo retrieves information about the general settings attachment
 func (s *GeneralService) GetImageInfo() (string, string, string, error) {
-	// Get the general settings record from the repository
 	generalRecord, err := s.generalRepo.FindFirst()
 	if err != nil {
 		return "", "", "", err
@@ -205,7 +194,6 @@ func (s *GeneralService) GetImageInfo() (string, string, string, error) {
 	return contentType, filePath, generalRecord.UniqueExtension, nil
 }
 
-// formatTimestampToMalaysia converts UTC timestamp to Malaysia time in yyyy-MM-dd HH:mm:ss format
 func (s *GeneralService) formatTimestampToMalaysia(utcTime time.Time) string {
 	// Convert to Malaysia time and format
 	formattedTime, err := utils.FormatToMalaysiaTime(utcTime, utils.FullDateTimeFormat)
@@ -216,128 +204,102 @@ func (s *GeneralService) formatTimestampToMalaysia(utcTime time.Time) string {
 	return formattedTime
 }
 
-// UpdatePrivacyPolicy updates the privacy policy content
 func (s *GeneralService) UpdatePrivacyPolicy(request *dto.UpdatePrivacyPolicyRequest) error {
-	// Find existing general settings
 	existingGeneral, err := s.generalRepo.FindFirst()
 	if err != nil {
 		return errors.New("general settings not found")
 	}
 
-	// Update privacy policy fields
 	existingGeneral.PrivacyPolicyContentEn = request.PrivacyPolicyContentEn
 	existingGeneral.PrivacyPolicyContentBm = request.PrivacyPolicyContentBm
 	existingGeneral.PrivacyPolicyContentCn = request.PrivacyPolicyContentCn
 	existingGeneral.PrivacyPolicyLastUpdatedDate = request.PrivacyPolicyLastUpdatedDate
 	existingGeneral.UpdatedAt = time.Now()
 
-	// Save to database
 	return s.generalRepo.Update(existingGeneral)
 }
 
-// UpdateTermsOfPurchase updates the terms of purchase content
 func (s *GeneralService) UpdateTermsOfPurchase(request *dto.UpdateTermsOfPurchaseRequest) error {
-	// Find existing general settings
 	existingGeneral, err := s.generalRepo.FindFirst()
 	if err != nil {
 		return errors.New("general settings not found")
 	}
 
-	// Update terms of purchase fields
 	existingGeneral.TermsOfPurchaseContentEn = request.TermsOfPurchaseContentEn
 	existingGeneral.TermsOfPurchaseContentBm = request.TermsOfPurchaseContentBm
 	existingGeneral.TermsOfPurchaseContentCn = request.TermsOfPurchaseContentCn
 	existingGeneral.TermsOfPurchaseLastUpdatedDate = request.TermsOfPurchaseLastUpdatedDate
 	existingGeneral.UpdatedAt = time.Now()
 
-	// Save to database
 	return s.generalRepo.Update(existingGeneral)
 }
 
-// UpdateTermsOfService updates the terms of service content
 func (s *GeneralService) UpdateTermsOfService(request *dto.UpdateTermsOfServiceRequest) error {
-	// Find existing general settings
 	existingGeneral, err := s.generalRepo.FindFirst()
 	if err != nil {
 		return errors.New("general settings not found")
 	}
 
-	// Update terms of service fields
 	existingGeneral.TermsOfServiceContentEn = request.TermsOfServiceContentEn
 	existingGeneral.TermsOfServiceContentBm = request.TermsOfServiceContentBm
 	existingGeneral.TermsOfServiceContentCn = request.TermsOfServiceContentCn
 	existingGeneral.TermsOfServiceLastUpdatedDate = request.TermsOfServiceLastUpdatedDate
 	existingGeneral.UpdatedAt = time.Now()
 
-	// Save to database
 	return s.generalRepo.Update(existingGeneral)
 }
 
-// UpdateFaq updates the FAQ content
 func (s *GeneralService) UpdateFaq(request *dto.UpdateFaqRequest) error {
-	// Find existing general settings
 	existingGeneral, err := s.generalRepo.FindFirst()
 	if err != nil {
 		return errors.New("general settings not found")
 	}
 
-	// Update FAQ fields
 	existingGeneral.FaqContentEn = request.FaqContentEn
 	existingGeneral.FaqContentBm = request.FaqContentBm
 	existingGeneral.FaqContentCn = request.FaqContentCn
 	existingGeneral.FaqLastUpdatedDate = request.FaqLastUpdatedDate
 	existingGeneral.UpdatedAt = time.Now()
 
-	// Save to database
 	return s.generalRepo.Update(existingGeneral)
 }
 
-// UpdateContactUs updates the contact us content
 func (s *GeneralService) UpdateContactUs(request *dto.UpdateContactUsRequest) error {
-	// Find existing general settings
 	existingGeneral, err := s.generalRepo.FindFirst()
 	if err != nil {
 		return errors.New("general settings not found")
 	}
 
-	// Update contact us fields
 	existingGeneral.ContactUsContentEn = request.ContactUsContentEn
 	existingGeneral.ContactUsContentBm = request.ContactUsContentBm
 	existingGeneral.ContactUsContentCn = request.ContactUsContentCn
 	existingGeneral.ContactUsLastUpdatedDate = request.ContactUsLastUpdatedDate
 	existingGeneral.UpdatedAt = time.Now()
 
-	// Save to database
 	return s.generalRepo.Update(existingGeneral)
 }
 
-// UpdateRefundPolicy updates the refund policy content
 func (s *GeneralService) UpdateRefundPolicy(request *dto.UpdateRefundPolicyRequest) error {
-	// Find existing general settings
 	existingGeneral, err := s.generalRepo.FindFirst()
 	if err != nil {
 		return errors.New("general settings not found")
 	}
 
-	// Update refund policy fields
 	existingGeneral.RefundPolicyContentEn = request.RefundPolicyContentEn
 	existingGeneral.RefundPolicyContentBm = request.RefundPolicyContentBm
 	existingGeneral.RefundPolicyContentCn = request.RefundPolicyContentCn
 	existingGeneral.RefundPolicyLastUpdatedDate = request.RefundPolicyLastUpdatedDate
 	existingGeneral.UpdatedAt = time.Now()
 
-	// Save to database
 	return s.generalRepo.Update(existingGeneral)
 }
 
 func (s *GeneralService) UpdateIntegrationConfig(request *dto.UpdateIntegrationConfigRequest) error {
-	// Find existing general settings
 	existingGeneral, err := s.generalRepo.FindFirst()
 	if err != nil {
 		return errors.New("general settings not found")
 	}
 
-	// Update integration fields
 	existingGeneral.ZooApiBaseUrl = request.ZooApiBaseUrl
 	existingGeneral.ZooQrEndpoint = request.ZooQrEndpoint
 	existingGeneral.ZooTokenEndpoint = request.ZooTokenEndpoint
@@ -358,6 +320,5 @@ func (s *GeneralService) UpdateIntegrationConfig(request *dto.UpdateIntegrationC
 	existingGeneral.EmailRefreshToken = request.EmailRefreshToken
 	existingGeneral.UpdatedAt = time.Now()
 
-	// Save to database
 	return s.generalRepo.Update(existingGeneral)
 }

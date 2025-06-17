@@ -23,9 +23,7 @@ func NewMemberAnalyticsService(
 	}
 }
 
-// GetTotalMembers retrieves total members growth analysis (renamed from GetTotalMembersGrowth)
 func (s *MemberAnalyticsService) GetTotalMembers(startDate, endDate string) (*dto.TotalMembersGrowthResponse, error) {
-	// Validate date range
 	if err := s.validateDateRange(startDate, endDate); err != nil {
 		return nil, err
 	}
@@ -75,32 +73,26 @@ func (s *MemberAnalyticsService) GetTotalMembers(startDate, endDate string) (*dt
 	}, nil
 }
 
-// GetTotalNewMembers retrieves total new members analysis (renamed from old GetTotalMembers)
 func (s *MemberAnalyticsService) GetTotalNewMembers(startDate, endDate string) (*dto.TotalMembersResponse, error) {
-	// Validate date range
 	if err := s.validateDateRange(startDate, endDate); err != nil {
 		return nil, err
 	}
 
-	// Get all members (customers with password)
 	allMembers, err := s.getAllMembers()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get all members: %w", err)
 	}
 
-	// Get new members within the date range
 	newMembersInPeriod, err := s.getMembersInDateRange(startDate, endDate)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get new members in period: %w", err)
 	}
 
-	// Calculate new member percentage
 	var newMemberPercentage float64
 	if len(allMembers) > 0 {
 		newMemberPercentage = math.Round((float64(len(newMembersInPeriod))/float64(len(allMembers)))*100*100) / 100
 	}
 
-	// Generate member trend
 	memberTrend := s.generateMemberTrend(allMembers, startDate, endDate)
 
 	return &dto.TotalMembersResponse{
@@ -110,14 +102,11 @@ func (s *MemberAnalyticsService) GetTotalNewMembers(startDate, endDate string) (
 	}, nil
 }
 
-// GetMembersNetGrowth retrieves members net growth analysis
 func (s *MemberAnalyticsService) GetMembersNetGrowth(startDate, endDate string) (*dto.MembersNetGrowthResponse, error) {
-	// Validate date range
 	if err := s.validateDateRange(startDate, endDate); err != nil {
 		return nil, err
 	}
 
-	// Get new members within the date range
 	newMembersInPeriod, err := s.getMembersInDateRange(startDate, endDate)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get new members in period: %w", err)
@@ -127,7 +116,6 @@ func (s *MemberAnalyticsService) GetMembersNetGrowth(startDate, endDate string) 
 	sumTotalChurnedMembers := 0 // As per requirement, stick with 0
 	sumTotalNetGrowth := sumTotalNewMembers - sumTotalChurnedMembers
 
-	// Generate net growth trend
 	netGrowthTrend := s.generateNetGrowthTrend(newMembersInPeriod, startDate, endDate)
 
 	return &dto.MembersNetGrowthResponse{
@@ -138,20 +126,16 @@ func (s *MemberAnalyticsService) GetMembersNetGrowth(startDate, endDate string) 
 	}, nil
 }
 
-// GetMembersByAgeGroup retrieves members by age group analysis
 func (s *MemberAnalyticsService) GetMembersByAgeGroup(startDate, endDate string) (*dto.MembersByAgeGroupResponse, error) {
-	// Validate date range
 	if err := s.validateDateRange(startDate, endDate); err != nil {
 		return nil, err
 	}
 
-	// Get all members (customers with password)
 	allMembers, err := s.getAllMembers()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get all members: %w", err)
 	}
 
-	// Generate age group trend
 	ageGroupTrend := s.generateAgeGroupTrend(allMembers)
 
 	return &dto.MembersByAgeGroupResponse{
@@ -159,20 +143,16 @@ func (s *MemberAnalyticsService) GetMembersByAgeGroup(startDate, endDate string)
 	}, nil
 }
 
-// GetMembersByNationality retrieves members by nationality analysis
 func (s *MemberAnalyticsService) GetMembersByNationality(startDate, endDate string) (*dto.MembersByNationalityResponse, error) {
-	// Validate date range
 	if err := s.validateDateRange(startDate, endDate); err != nil {
 		return nil, err
 	}
 
-	// Get all members (customers with password)
 	allMembers, err := s.getAllMembers()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get all members: %w", err)
 	}
 
-	// Generate nationality trend
 	nationalityTrend := s.generateNationalityTrend(allMembers)
 
 	return &dto.MembersByNationalityResponse{
@@ -182,9 +162,7 @@ func (s *MemberAnalyticsService) GetMembersByNationality(startDate, endDate stri
 
 // Helper methods
 
-// validateDateRange validates the date format and ensures endDate is after startDate
 func (s *MemberAnalyticsService) validateDateRange(startDate, endDate string) error {
-	// Parse dates using the expected format
 	start, err := time.Parse(utils.DateOnlyFormat, startDate)
 	if err != nil {
 		return fmt.Errorf("invalid startDate format. Expected yyyy-MM-dd, got: %s", startDate)
@@ -202,9 +180,7 @@ func (s *MemberAnalyticsService) validateDateRange(startDate, endDate string) er
 	return nil
 }
 
-// getAllMembers retrieves all customers with password (members)
 func (s *MemberAnalyticsService) getAllMembers() ([]models.Customer, error) {
-	// Get all customers
 	customers, err := s.customerRepo.FindAll()
 	if err != nil {
 		return nil, err
@@ -221,9 +197,7 @@ func (s *MemberAnalyticsService) getAllMembers() ([]models.Customer, error) {
 	return members, nil
 }
 
-// getMembersInDateRange retrieves members created within the date range
 func (s *MemberAnalyticsService) getMembersInDateRange(startDate, endDate string) ([]models.Customer, error) {
-	// Get all members
 	allMembers, err := s.getAllMembers()
 	if err != nil {
 		return nil, err
@@ -240,7 +214,6 @@ func (s *MemberAnalyticsService) getMembersInDateRange(startDate, endDate string
 	return membersInRange, nil
 }
 
-// isWithinDateRange checks if creation date is within the specified range
 func (s *MemberAnalyticsService) isWithinDateRange(createdAt time.Time, startDate, endDate string) bool {
 	// Convert created date to Malaysia time and extract date only
 	malaysiaTime, err := utils.ToMalaysiaTime(createdAt)
@@ -252,7 +225,6 @@ func (s *MemberAnalyticsService) isWithinDateRange(createdAt time.Time, startDat
 	return dateOnly >= startDate && dateOnly <= endDate
 }
 
-// extractDateFromCreatedAt extracts date part from created at time
 func (s *MemberAnalyticsService) extractDateFromCreatedAt(createdAt time.Time) string {
 	malaysiaTime, err := utils.ToMalaysiaTime(createdAt)
 	if err != nil {
@@ -261,7 +233,6 @@ func (s *MemberAnalyticsService) extractDateFromCreatedAt(createdAt time.Time) s
 	return malaysiaTime.Format(utils.DateOnlyFormat)
 }
 
-// generateDateRange generates all dates between startDate and endDate
 func (s *MemberAnalyticsService) generateDateRange(startDate, endDate string) []string {
 	start, _ := time.Parse(utils.DateOnlyFormat, startDate)
 	end, _ := time.Parse(utils.DateOnlyFormat, endDate)
@@ -274,7 +245,6 @@ func (s *MemberAnalyticsService) generateDateRange(startDate, endDate string) []
 	return dates
 }
 
-// generateMemberTrend generates member trend data showing daily new members
 func (s *MemberAnalyticsService) generateMemberTrend(allMembers []models.Customer, startDate, endDate string) []dto.MemberTrend {
 	// Create daily member count aggregations
 	dailyNewMembers := make(map[string]int)
@@ -301,7 +271,6 @@ func (s *MemberAnalyticsService) generateMemberTrend(allMembers []models.Custome
 	return memberTrend
 }
 
-// generateNetGrowthTrend generates net growth trend data
 func (s *MemberAnalyticsService) generateNetGrowthTrend(newMembers []models.Customer, startDate, endDate string) []dto.NetGrowthTrend {
 	// Create daily member count aggregations
 	dailyNewMembers := make(map[string]int)
@@ -319,7 +288,7 @@ func (s *MemberAnalyticsService) generateNetGrowthTrend(newMembers []models.Cust
 
 	for _, date := range dates {
 		totalNewMembers := dailyNewMembers[date]
-		totalChurnedMembers := 0 // As per requirement
+		totalChurnedMembers := 0
 		netGrowth := totalNewMembers - totalChurnedMembers
 
 		netGrowthTrend = append(netGrowthTrend, dto.NetGrowthTrend{
@@ -333,12 +302,10 @@ func (s *MemberAnalyticsService) generateNetGrowthTrend(newMembers []models.Cust
 	return netGrowthTrend
 }
 
-// generateAgeGroupTrend generates age group trend with member percentages based on valid Malaysian IC holders only
 func (s *MemberAnalyticsService) generateAgeGroupTrend(allMembers []models.Customer) []dto.AgeGroupTrend {
 	ageGroupMembers := make(map[string]*dto.AgeGroupTrend)
 	currentYear := time.Now().Year()
 
-	// Initialize age groups
 	ageGroups := []string{"0-12", "13-17", "18-35", "36-50", "51+"}
 	for _, ageGroup := range ageGroups {
 		ageGroupMembers[ageGroup] = &dto.AgeGroupTrend{
@@ -355,7 +322,6 @@ func (s *MemberAnalyticsService) generateAgeGroupTrend(allMembers []models.Custo
 			age := utils.ExtractAgeFromMalaysianIC(member.IdentificationNo, currentYear)
 			ageGroup := utils.CategorizeAge(age)
 
-			// Only count if it's not "Unknown" (which means it's a valid age)
 			if ageGroup != "Unknown" {
 				totalMalaysianICMembers++
 			}
@@ -369,14 +335,12 @@ func (s *MemberAnalyticsService) generateAgeGroupTrend(allMembers []models.Custo
 			age := utils.ExtractAgeFromMalaysianIC(member.IdentificationNo, currentYear)
 			ageGroup := utils.CategorizeAge(age)
 
-			// Only process if it's not "Unknown" (which means it's a valid age)
 			if ageGroup != "Unknown" {
 				if memberData, exists := ageGroupMembers[ageGroup]; exists {
 					memberData.TotalMembers++
 				}
 			}
 		}
-		// If not Malaysian IC or Unknown age group, we skip this member
 	}
 
 	// Calculate percentages based on totalMalaysianICMembers and convert to slice
@@ -393,12 +357,10 @@ func (s *MemberAnalyticsService) generateAgeGroupTrend(allMembers []models.Custo
 	return ageGroupTrend
 }
 
-// generateNationalityTrend generates nationality trend with member percentages
 func (s *MemberAnalyticsService) generateNationalityTrend(allMembers []models.Customer) []dto.NationalityTrend {
 	nationalityMembers := make(map[string]*dto.NationalityTrend)
 	totalMembers := len(allMembers)
 
-	// Initialize nationalities
 	nationalities := []string{"Local", "International"}
 	for _, nationality := range nationalities {
 		nationalityMembers[nationality] = &dto.NationalityTrend{
@@ -432,9 +394,7 @@ func (s *MemberAnalyticsService) generateNationalityTrend(allMembers []models.Cu
 	return nationalityTrend
 }
 
-// GetTotalMembersGrowth retrieves total members growth analysis comparing current period with previous period
 func (s *MemberAnalyticsService) GetTotalMembersGrowth(startDate, endDate string) (*dto.TotalMembersGrowthResponse, error) {
-	// Validate date range
 	if err := s.validateDateRange(startDate, endDate); err != nil {
 		return nil, err
 	}
@@ -484,15 +444,12 @@ func (s *MemberAnalyticsService) GetTotalMembersGrowth(startDate, endDate string
 	}, nil
 }
 
-// generateMembersGrowthTrend generates cumulative members growth trend
 func (s *MemberAnalyticsService) generateMembersGrowthTrend(startDate, endDate string) []dto.MembersGrowthTrend {
-	// Get all members
 	allMembers, err := s.getAllMembers()
 	if err != nil {
 		return []dto.MembersGrowthTrend{}
 	}
 
-	// Generate date range
 	dates := s.generateDateRange(startDate, endDate)
 	var growthTrend []dto.MembersGrowthTrend
 

@@ -42,7 +42,6 @@ func (h *TagHandler) CreateTag(c *fiber.Ctx) error {
 		))
 	}
 
-	// Create tag
 	_, err := h.tagService.CreateTag(&req)
 	if err != nil {
 		if err.Error() == "tag name already exists" {
@@ -69,7 +68,6 @@ func (h *TagHandler) UpdateTag(c *fiber.Ctx) error {
 		))
 	}
 
-	// Update tag
 	_, err := h.tagService.UpdateTag(&req)
 	if err != nil {
 		if err.Error() == "tag not found" {
@@ -101,7 +99,6 @@ func (h *TagHandler) DeleteTag(c *fiber.Ctx) error {
 		))
 	}
 
-	// Delete tag
 	if err := h.tagService.DeleteTag(&req); err != nil {
 		if err.Error() == "tag not found" {
 			return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(

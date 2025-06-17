@@ -16,13 +16,11 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-// BannerHandler handles requests for banner operations
 type BannerHandler struct {
 	bannerService       *service.BannerService
 	notificationService service.NotificationService
 }
 
-// NewBannerHandler creates a new banner handler
 func NewBannerHandler(bannerService *service.BannerService, notificationService service.NotificationService) *BannerHandler {
 	return &BannerHandler{
 		bannerService:       bannerService,

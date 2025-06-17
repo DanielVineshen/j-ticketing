@@ -21,7 +21,6 @@ func NewSalesAnalyticsHandler(salesAnalyticsService *service.SalesAnalyticsServi
 	}
 }
 
-// GetTotalRevenue handles GET /api/analytics/totalRevenue
 func (h *SalesAnalyticsHandler) GetTotalRevenue(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.SalesAnalyticsRequest
@@ -58,7 +57,6 @@ func (h *SalesAnalyticsHandler) GetTotalRevenue(c *fiber.Ctx) error {
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
-// GetSalesByTicketVariant handles GET /api/analytics/salesByTicketVariant
 func (h *SalesAnalyticsHandler) GetSalesByTicketVariant(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.SalesAnalyticsRequest
@@ -95,7 +93,6 @@ func (h *SalesAnalyticsHandler) GetSalesByTicketVariant(c *fiber.Ctx) error {
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
-// GetSalesByTicketGroup handles GET /api/analytics/salesByTicketGroup
 func (h *SalesAnalyticsHandler) GetSalesByTicketGroup(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.SalesAnalyticsRequest
@@ -132,7 +129,6 @@ func (h *SalesAnalyticsHandler) GetSalesByTicketGroup(c *fiber.Ctx) error {
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
-// GetSalesByAgeGroup handles GET /api/analytics/salesByAgeGroup
 func (h *SalesAnalyticsHandler) GetSalesByAgeGroup(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.SalesAnalyticsRequest
@@ -169,7 +165,6 @@ func (h *SalesAnalyticsHandler) GetSalesByAgeGroup(c *fiber.Ctx) error {
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
-// GetSalesByPaymentMethod handles GET /api/analytics/salesByPaymentMethod
 func (h *SalesAnalyticsHandler) GetSalesByPaymentMethod(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.SalesAnalyticsRequest
@@ -206,7 +201,6 @@ func (h *SalesAnalyticsHandler) GetSalesByPaymentMethod(c *fiber.Ctx) error {
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
-// GetSalesByNationality handles GET /api/analytics/salesByNationality
 func (h *SalesAnalyticsHandler) GetSalesByNationality(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.SalesAnalyticsRequest
@@ -243,7 +237,6 @@ func (h *SalesAnalyticsHandler) GetSalesByNationality(c *fiber.Ctx) error {
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
-// GetTotalOrders handles GET /api/analytics/totalOrders
 func (h *SalesAnalyticsHandler) GetTotalOrders(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.SalesAnalyticsRequest
@@ -280,7 +273,6 @@ func (h *SalesAnalyticsHandler) GetTotalOrders(c *fiber.Ctx) error {
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
-// GetAvgOrderValue handles GET /api/analytics/avgOrderValue
 func (h *SalesAnalyticsHandler) GetAvgOrderValue(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.SalesAnalyticsRequest
@@ -317,7 +309,6 @@ func (h *SalesAnalyticsHandler) GetAvgOrderValue(c *fiber.Ctx) error {
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
-// GetTopSalesProduct handles GET /api/analytics/topSalesProduct
 func (h *SalesAnalyticsHandler) GetTopSalesProduct(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.SalesAnalyticsRequest

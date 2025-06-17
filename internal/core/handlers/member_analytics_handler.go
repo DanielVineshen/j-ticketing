@@ -21,7 +21,6 @@ func NewMemberAnalyticsHandler(memberAnalyticsService *service.MemberAnalyticsSe
 	}
 }
 
-// GetTotalMembers handles GET /api/analytics/totalMembers (renamed from the old one)
 func (h *MemberAnalyticsHandler) GetTotalMembers(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.MemberAnalyticsRequest
@@ -46,7 +45,7 @@ func (h *MemberAnalyticsHandler) GetTotalMembers(c *fiber.Ctx) error {
 		})
 	}
 
-	// Get total members growth from service (this is now the growth analysis)
+	// Get total members growth from service
 	response, err := h.memberAnalyticsService.GetTotalMembersGrowth(req.StartDate, req.EndDate)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{
@@ -58,7 +57,6 @@ func (h *MemberAnalyticsHandler) GetTotalMembers(c *fiber.Ctx) error {
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
-// GetTotalNewMembers handles GET /api/analytics/totalNewMembers (renamed from old totalMembers)
 func (h *MemberAnalyticsHandler) GetTotalNewMembers(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.MemberAnalyticsRequest
@@ -83,7 +81,7 @@ func (h *MemberAnalyticsHandler) GetTotalNewMembers(c *fiber.Ctx) error {
 		})
 	}
 
-	// Get total new members from service (this was the old totalMembers logic)
+	// Get total new members from service
 	response, err := h.memberAnalyticsService.GetTotalNewMembers(req.StartDate, req.EndDate)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{
@@ -95,7 +93,6 @@ func (h *MemberAnalyticsHandler) GetTotalNewMembers(c *fiber.Ctx) error {
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
-// GetMembersNetGrowth handles GET /api/analytics/membersNetGrowth
 func (h *MemberAnalyticsHandler) GetMembersNetGrowth(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.MemberAnalyticsRequest
@@ -132,7 +129,6 @@ func (h *MemberAnalyticsHandler) GetMembersNetGrowth(c *fiber.Ctx) error {
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
-// GetMembersByAgeGroup handles GET /api/analytics/membersByAgeGroup
 func (h *MemberAnalyticsHandler) GetMembersByAgeGroup(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.MemberAnalyticsRequest
@@ -169,7 +165,6 @@ func (h *MemberAnalyticsHandler) GetMembersByAgeGroup(c *fiber.Ctx) error {
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
-// GetMembersByNationality handles GET /api/analytics/membersByNationality
 func (h *MemberAnalyticsHandler) GetMembersByNationality(c *fiber.Ctx) error {
 	// Parse and validate request
 	var req dto.MemberAnalyticsRequest

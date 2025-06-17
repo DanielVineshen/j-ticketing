@@ -12,13 +12,11 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-// AdminHandler handles admin-related HTTP requests
 type AdminHandler struct {
 	adminService        *service.AdminServiceExtended
 	notificationService service.NotificationService
 }
 
-// NewAdminHandler creates a new admin handler
 func NewAdminHandler(adminService *service.AdminServiceExtended, notificationService service.NotificationService) *AdminHandler {
 	return &AdminHandler{
 		adminService:        adminService,
@@ -30,7 +28,6 @@ func NewAdminHandler(adminService *service.AdminServiceExtended, notificationSer
 
 // GetAdminProfile handles getting an admin's own profile (extracts adminId from JWT token)
 func (h *AdminHandler) GetAdminProfile(c *fiber.Ctx) error {
-	// Get admin ID from JWT token
 	userID := c.Locals("userId").(string)
 
 	admin, err := h.adminService.GetAdminByID(userID)
@@ -40,7 +37,6 @@ func (h *AdminHandler) GetAdminProfile(c *fiber.Ctx) error {
 		))
 	}
 
-	// Create the response DTO
 	response := dto.AdminProfileResponse{
 		Admin: dto.AdminProfile{
 			AdminID:   int(admin.AdminId),
@@ -57,7 +53,6 @@ func (h *AdminHandler) GetAdminProfile(c *fiber.Ctx) error {
 
 // UpdateAdminProfile handles updating an admin's own profile
 func (h *AdminHandler) UpdateAdminProfile(c *fiber.Ctx) error {
-	// Get admin ID from JWT token
 	userID := c.Locals("userId").(string)
 
 	// Parse request
@@ -114,7 +109,6 @@ func (h *AdminHandler) UpdateAdminProfile(c *fiber.Ctx) error {
 
 // ChangePassword handles changing an admin's password
 func (h *AdminHandler) ChangePassword(c *fiber.Ctx) error {
-	// Get admin ID from JWT token
 	userID := c.Locals("userId").(string)
 
 	var req dto.ChangePasswordRequest
@@ -253,7 +247,6 @@ func (h *AdminHandler) UpdateAdminManagement(c *fiber.Ctx) error {
 		))
 	}
 
-	// Update admin
 	_, err := h.adminService.UpdateAdminManagement(req)
 	if err != nil {
 		if err.Error() == "admin not found" {
@@ -307,7 +300,6 @@ func (h *AdminHandler) DeleteAdmin(c *fiber.Ctx) error {
 		))
 	}
 
-	// Delete admin
 	err := h.adminService.DeleteAdmin(req)
 	if err != nil {
 		if err.Error() == "admin not found" {

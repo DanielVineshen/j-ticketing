@@ -14,29 +14,24 @@ import (
 	"time"
 )
 
-// BannerService handles operations related to banner management
 type BannerService struct {
 	bannerRepo *repositories.BannerRepository
 	fileUtil   *utils.FileUtil
 }
 
-// NewBannerService creates a new banner service
 func NewBannerService(bannerRepo *repositories.BannerRepository) *BannerService {
 	return &BannerService{
 		bannerRepo: bannerRepo,
-		fileUtil:   utils.NewFileUtil(), // Use the new file util from utils package
+		fileUtil:   utils.NewFileUtil(),
 	}
 }
 
-// GetAllBanners retrieves all banners (no filtering)
 func (s *BannerService) GetAllBanners() ([]dto.Banner, error) {
 	bannerModels, err := s.bannerRepo.FindAll()
 	if err != nil {
-		// Return empty array instead of nil on error
 		return make([]dto.Banner, 0), nil
 	}
 
-	// If no banners found, return empty array (not nil slice)
 	if len(bannerModels) == 0 {
 		return make([]dto.Banner, 0), nil
 	}
@@ -45,7 +40,6 @@ func (s *BannerService) GetAllBanners() ([]dto.Banner, error) {
 	banners := make([]dto.Banner, 0, len(bannerModels))
 
 	for _, model := range bannerModels {
-		// Convert timestamps to Malaysia time with yyyy-MM-dd HH:mm:ss format
 		formattedCreatedAt := s.formatTimestampToMalaysia(model.CreatedAt)
 		formattedUpdatedAt := s.formatTimestampToMalaysia(model.UpdatedAt)
 
@@ -72,15 +66,12 @@ func (s *BannerService) GetAllBanners() ([]dto.Banner, error) {
 	return banners, nil
 }
 
-// GetFilteredBanners retrieves only active banners within their active date range
 func (s *BannerService) GetFilteredBanners() ([]dto.Banner, error) {
 	bannerModels, err := s.bannerRepo.FindAll()
 	if err != nil {
-		// Return empty array instead of nil on error
 		return make([]dto.Banner, 0), nil
 	}
 
-	// If no banners found, return empty array
 	if len(bannerModels) == 0 {
 		return make([]dto.Banner, 0), nil
 	}
@@ -96,7 +87,6 @@ func (s *BannerService) GetFilteredBanners() ([]dto.Banner, error) {
 	}
 
 	for _, model := range bannerModels {
-		// Check if banner is active and within the active date range
 		if s.isBannerActiveAndValid(model, currentDate) {
 			// Convert timestamps to Malaysia time with yyyy-MM-dd HH:mm:ss format
 			formattedCreatedAt := s.formatTimestampToMalaysia(model.CreatedAt)
@@ -127,29 +117,23 @@ func (s *BannerService) GetFilteredBanners() ([]dto.Banner, error) {
 	return banners, nil
 }
 
-// CreateBanner creates a new banner with file upload
 func (s *BannerService) CreateBanner(request *dto.CreateNewBannerRequest, file *multipart.FileHeader) (*dto.Banner, error) {
-	// Validate dates (keep original format, just validate logic)
 	if err := s.validateDateRange(request.ActiveStartDate, request.ActiveEndDate); err != nil {
 		return nil, err
 	}
 
-	// Get storage path
 	storagePath := os.Getenv("BANNER_STORAGE_PATH")
 	if storagePath == "" {
 		return nil, errors.New("BANNER_STORAGE_PATH environment variable not set")
 	}
 
-	// Validate and upload file
 	uniqueFileName, err := s.fileUtil.UploadAttachmentFile(file, storagePath)
 	if err != nil {
 		return nil, err
 	}
 
-	// Get the highest placement number and increment by 1
 	maxPlacement, err := s.bannerRepo.GetMaxPlacement()
 	if err != nil {
-		// If no banners exist, start with placement 1
 		maxPlacement = 0
 	}
 
@@ -171,14 +155,11 @@ func (s *BannerService) CreateBanner(request *dto.CreateNewBannerRequest, file *
 		UpdatedAt:       time.Now(),
 	}
 
-	// Save to database
 	if err := s.bannerRepo.Create(bannerModel); err != nil {
-		// Delete uploaded file if database save fails
 		s.fileUtil.DeleteAttachmentFile(uniqueFileName, storagePath)
 		return nil, err
 	}
 
-	// Convert to response DTO
 	response := &dto.Banner{
 		BannerId:        bannerModel.BannerId,
 		Placement:       bannerModel.Placement,
@@ -200,15 +181,12 @@ func (s *BannerService) CreateBanner(request *dto.CreateNewBannerRequest, file *
 	return response, nil
 }
 
-// UpdateBanner updates an existing banner
 func (s *BannerService) UpdateBanner(request *dto.UpdateBannerRequest, file *multipart.FileHeader) (*dto.Banner, error) {
-	// Find existing banner
 	existingBanner, err := s.bannerRepo.FindByID(request.BannerId)
 	if err != nil {
 		return nil, errors.New("banner not found")
 	}
 
-	// Validate dates (keep original format, just validate logic)
 	if err := s.validateDateRange(request.ActiveStartDate, request.ActiveEndDate); err != nil {
 		return nil, err
 	}
@@ -218,20 +196,17 @@ func (s *BannerService) UpdateBanner(request *dto.UpdateBannerRequest, file *mul
 
 	// Handle file upload if new file is provided
 	if file != nil {
-		// Get storage path
 		storagePath := os.Getenv("BANNER_STORAGE_PATH")
 		if storagePath == "" {
 			return nil, errors.New("BANNER_STORAGE_PATH environment variable not set")
 		}
 
-		// Upload new file
 		uniqueFileName, err = s.fileUtil.UploadAttachmentFile(file, storagePath)
 		if err != nil {
 			return nil, err
 		}
 		oldUniqueFileName = existingBanner.UniqueExt
 
-		// Update file-related fields
 		existingBanner.AttachmentName = file.Filename
 		existingBanner.AttachmentSize = file.Size
 		existingBanner.ContentType = file.Header.Get("Content-Type")
@@ -254,7 +229,6 @@ func (s *BannerService) UpdateBanner(request *dto.UpdateBannerRequest, file *mul
 	existingBanner.Duration = request.Duration
 	existingBanner.UpdatedAt = time.Now()
 
-	// Save to database
 	if err := s.bannerRepo.Update(existingBanner); err != nil {
 		// Delete new file if database update fails
 		if uniqueFileName != "" {
@@ -274,7 +248,6 @@ func (s *BannerService) UpdateBanner(request *dto.UpdateBannerRequest, file *mul
 		}
 	}
 
-	// Convert to response DTO
 	response := &dto.Banner{
 		BannerId:        existingBanner.BannerId,
 		Placement:       existingBanner.Placement,
@@ -296,20 +269,16 @@ func (s *BannerService) UpdateBanner(request *dto.UpdateBannerRequest, file *mul
 	return response, nil
 }
 
-// DeleteBanner deletes a banner by ID
 func (s *BannerService) DeleteBanner(bannerId uint) error {
-	// Find existing banner
 	existingBanner, err := s.bannerRepo.FindByID(bannerId)
 	if err != nil {
 		return errors.New("banner not found")
 	}
 
-	// Delete from database
 	if err := s.bannerRepo.Delete(bannerId); err != nil {
 		return err
 	}
 
-	// Delete associated file
 	storagePath := os.Getenv("BANNER_STORAGE_PATH")
 	if storagePath != "" {
 		s.fileUtil.DeleteAttachmentFile(existingBanner.UniqueExt, storagePath)
@@ -318,7 +287,6 @@ func (s *BannerService) DeleteBanner(bannerId uint) error {
 	return nil
 }
 
-// UpdateBannerPlacements updates multiple banner placements
 func (s *BannerService) UpdateBannerPlacements(banners []dto.BannerPlacementUpdate) error {
 	for _, bannerUpdate := range banners {
 		if err := s.bannerRepo.UpdatePlacement(bannerUpdate.BannerId, bannerUpdate.Placement); err != nil {
@@ -328,9 +296,7 @@ func (s *BannerService) UpdateBannerPlacements(banners []dto.BannerPlacementUpda
 	return nil
 }
 
-// GetImageInfo retrieves information about a banner image based on its unique extension
 func (s *BannerService) GetImageInfo(uniqueExtension string) (string, string, error) {
-	// Get content type from banner repository
 	contentType, err := s.bannerRepo.GetContentTypeByUniqueExtension(uniqueExtension)
 	if err != nil {
 		return "", "", err
@@ -340,10 +306,8 @@ func (s *BannerService) GetImageInfo(uniqueExtension string) (string, string, er
 		return "", "", errors.New("content type not found")
 	}
 
-	// Get storage path from environment variable
 	storagePath := os.Getenv("BANNER_STORAGE_PATH")
 
-	// Validate that the file exists
 	filePath := filepath.Join(storagePath, uniqueExtension)
 	if _, err := os.Stat(filePath); os.IsNotExist(err) {
 		return "", "", err
@@ -352,21 +316,17 @@ func (s *BannerService) GetImageInfo(uniqueExtension string) (string, string, er
 	return contentType, filePath, nil
 }
 
-// validateDateRange validates that end date is after start date (keeping original format)
 func (s *BannerService) validateDateRange(startDateStr, endDateStr string) error {
-	// Parse start date
 	startDate, err := utils.ParseUTC(startDateStr, utils.DateOnlyFormat)
 	if err != nil {
 		return fmt.Errorf("invalid start date format. Expected yyyy-MM-dd, got: %s", startDateStr)
 	}
 
-	// Parse end date
 	endDate, err := utils.ParseUTC(endDateStr, utils.DateOnlyFormat)
 	if err != nil {
 		return fmt.Errorf("invalid end date format. Expected yyyy-MM-dd, got: %s", endDateStr)
 	}
 
-	// Validate that end date is after start date
 	if endDate.Before(startDate) || endDate.Equal(startDate) {
 		return errors.New("end date must be after start date")
 	}
@@ -374,7 +334,6 @@ func (s *BannerService) validateDateRange(startDateStr, endDateStr string) error
 	return nil
 }
 
-// getCurrentMalaysiaDate gets the current date in Malaysia timezone
 func (s *BannerService) getCurrentMalaysiaDate() (string, error) {
 	malaysiaTime, err := utils.GetCurrentMalaysiaTime()
 	if err != nil {
@@ -383,14 +342,11 @@ func (s *BannerService) getCurrentMalaysiaDate() (string, error) {
 	return malaysiaTime.Format("2006-01-02"), nil
 }
 
-// isBannerActiveAndValid checks if banner is active and within the active date range
 func (s *BannerService) isBannerActiveAndValid(banner models.Banner, currentDate string) bool {
-	// Check if banner is marked as active
 	if !banner.IsActive {
 		return false
 	}
 
-	// Parse dates for comparison
 	current, err := time.Parse("2006-01-02", currentDate)
 	if err != nil {
 		return false
@@ -411,7 +367,6 @@ func (s *BannerService) isBannerActiveAndValid(banner models.Banner, currentDate
 		(current.Before(endDate) || current.Equal(endDate))
 }
 
-// formatTimestampToMalaysia converts UTC timestamp to Malaysia time in yyyy-MM-dd HH:mm:ss format
 func (s *BannerService) formatTimestampToMalaysia(utcTime time.Time) string {
 	// Convert to Malaysia time and format
 	formattedTime, err := utils.FormatToMalaysiaTime(utcTime, utils.FullDateTimeFormat)

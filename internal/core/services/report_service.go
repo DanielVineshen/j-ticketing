@@ -17,13 +17,12 @@ import (
 	"j-ticketing/pkg/email"
 )
 
-// ReportService handles report operations
 type ReportService struct {
 	reportRepo              repositories.ReportRepository
 	reportAttachmentRepo    repositories.ReportAttachmentRepository
 	orderTicketGroupService *OrderTicketGroupService
 	memberAnalyticsService  *MemberAnalyticsService
-	salesAnalyticsService   *SalesAnalyticsService // Add this
+	salesAnalyticsService   *SalesAnalyticsService
 	excelService            *ExcelService
 	emailService            email.EmailService
 }
@@ -34,7 +33,7 @@ func NewReportService(
 	reportAttachmentRepo repositories.ReportAttachmentRepository,
 	orderTicketGroupService *OrderTicketGroupService,
 	memberAnalyticsService *MemberAnalyticsService,
-	salesAnalyticsService *SalesAnalyticsService, // Add this parameter
+	salesAnalyticsService *SalesAnalyticsService,
 	excelService *ExcelService,
 	emailService email.EmailService,
 ) *ReportService {
@@ -43,7 +42,7 @@ func NewReportService(
 		reportAttachmentRepo:    reportAttachmentRepo,
 		orderTicketGroupService: orderTicketGroupService,
 		memberAnalyticsService:  memberAnalyticsService,
-		salesAnalyticsService:   salesAnalyticsService, // Add this
+		salesAnalyticsService:   salesAnalyticsService,
 		excelService:            excelService,
 		emailService:            emailService,
 	}
@@ -97,7 +96,7 @@ func (s *ReportService) PreviewReport(req *dto.GenerateReportRequest) (*dto.Exce
 		return s.generateOnsiteVisitorsReport(report, dataOptions, req.StartDate, req.EndDate)
 	case "members":
 		return s.generateMembersReport(report, dataOptions, req.StartDate, req.EndDate)
-	case "sales": // Add this case
+	case "sales":
 		return s.generateSalesReport(report, dataOptions, req.StartDate, req.EndDate)
 	default:
 		return nil, fmt.Errorf("unsupported report type: %s", report.Type)
@@ -800,7 +799,6 @@ func (s *ReportService) addNewMembersVsChurnData(reportData *dto.ExcelReportData
 }
 
 func (s *ReportService) addTotalMembersGrowthData(reportData *dto.ExcelReportData, startDate, endDate string) error {
-	// CHANGE: Call GetTotalMembers (which is now the growth analysis)
 	data, err := s.memberAnalyticsService.GetTotalMembers(startDate, endDate)
 	if err != nil {
 		return err

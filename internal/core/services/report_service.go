@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -1451,8 +1452,8 @@ func (s *ReportService) GetReportsByFrequency(frequency string) ([]dto.ReportRes
 }
 
 // UpdateReport updates an existing report
-func (s *ReportService) UpdateReport(reportId uint, req *dto.UpdateReportRequest) (*dto.ReportResponse, error) {
-	report, err := s.reportRepo.FindByID(reportId)
+func (s *ReportService) UpdateReport(req *dto.UpdateReportRequest) (*dto.ReportResponse, error) {
+	report, err := s.reportRepo.FindByID(req.ReportId)
 	if err != nil {
 		return nil, err
 	}
@@ -1512,6 +1513,7 @@ func (s *ReportService) GetReportAttachments(reportId uint) ([]dto.ReportAttachm
 		responses[i] = dto.ReportAttachmentResponse{
 			ReportAttachmentId: att.ReportAttachmentId,
 			Type:               att.Type,
+			EmailTo:            att.EmailTo,
 			AttachmentName:     att.AttachmentName,
 			AttachmentPath:     att.AttachmentPath,
 			AttachmentSize:     att.AttachmentSize,
@@ -1522,6 +1524,70 @@ func (s *ReportService) GetReportAttachments(reportId uint) ([]dto.ReportAttachm
 	return responses, nil
 }
 
+// GetReportAttachments retrieves all attachments for all reports
+func (s *ReportService) GetAllReportAttachments() ([]dto.ReportAttachmentResponse, error) {
+	attachments, err := s.reportAttachmentRepo.FindAll()
+	if err != nil {
+		return nil, err
+	}
+
+	responses := make([]dto.ReportAttachmentResponse, len(attachments))
+	for i, att := range attachments {
+		responses[i] = dto.ReportAttachmentResponse{
+			ReportAttachmentId: att.ReportAttachmentId,
+			Type:               att.Type,
+			EmailTo:            att.EmailTo,
+			AttachmentName:     att.AttachmentName,
+			AttachmentPath:     att.AttachmentPath,
+			AttachmentSize:     att.AttachmentSize,
+			ContentType:        att.ContentType,
+			CreatedAt:          att.CreatedAt,
+		}
+	}
+	return responses, nil
+}
+
+// DeleteReportAttachment hard deletes a report attachment and removes the physical file
+func (s *ReportService) DeleteReportAttachment(reportAttachmentId uint) error {
+	// First, get the attachment to retrieve the file path
+	attachment, err := s.reportAttachmentRepo.FindByID(reportAttachmentId)
+	if err != nil {
+		return fmt.Errorf("failed to find attachment: %w", err)
+	}
+	if attachment == nil {
+		return fmt.Errorf("attachment not found")
+	}
+
+	// Delete the physical file from storage
+	if attachment.AttachmentPath != "" {
+		// Check if file exists before attempting to delete
+		if _, err := os.Stat(attachment.AttachmentPath); err == nil {
+			// File exists, delete it
+			if err := os.Remove(attachment.AttachmentPath); err != nil {
+				log.Printf("Warning: Failed to delete physical file %s: %v", attachment.AttachmentPath, err)
+				// Don't return error here - we still want to delete the database record
+			} else {
+				log.Printf("Successfully deleted physical file: %s", attachment.AttachmentPath)
+			}
+		} else if os.IsNotExist(err) {
+			log.Printf("Physical file already doesn't exist: %s", attachment.AttachmentPath)
+			// File doesn't exist, which is fine for our purposes
+		} else {
+			log.Printf("Warning: Error checking file existence %s: %v", attachment.AttachmentPath, err)
+			// Continue with database deletion even if we can't check file status
+		}
+	}
+
+	// Delete the database record
+	err = s.reportAttachmentRepo.Delete(reportAttachmentId)
+	if err != nil {
+		return fmt.Errorf("failed to delete attachment record: %w", err)
+	}
+
+	log.Printf("Successfully deleted report attachment %d and its physical file", reportAttachmentId)
+	return nil
+}
+
 func (s *ReportService) convertToReportResponse(report *models.Report) *dto.ReportResponse {
 	dataOptions := strings.Split(report.DataOptions, ";")
 
@@ -1530,6 +1596,7 @@ func (s *ReportService) convertToReportResponse(report *models.Report) *dto.Repo
 		attachments[i] = dto.ReportAttachmentResponse{
 			ReportAttachmentId: att.ReportAttachmentId,
 			Type:               att.Type,
+			EmailTo:            att.EmailTo,
 			AttachmentName:     att.AttachmentName,
 			AttachmentPath:     att.AttachmentPath,
 			AttachmentSize:     att.AttachmentSize,

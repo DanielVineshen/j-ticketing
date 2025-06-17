@@ -10,6 +10,7 @@ import (
 // ReportAttachmentRepository interface
 type ReportAttachmentRepository interface {
 	Create(attachment *models.ReportAttachment) error
+	FindAll() ([]models.ReportAttachment, error)
 	FindByReportID(reportId uint) ([]models.ReportAttachment, error)
 	FindByID(id uint) (*models.ReportAttachment, error)
 	Delete(id uint) error
@@ -30,6 +31,12 @@ func NewReportAttachmentRepository(db *gorm.DB) ReportAttachmentRepository {
 
 func (r *ReportAttachmentRepositoryImpl) Create(attachment *models.ReportAttachment) error {
 	return r.db.Create(attachment).Error
+}
+
+func (r *ReportAttachmentRepositoryImpl) FindAll() ([]models.ReportAttachment, error) {
+	var attachments []models.ReportAttachment
+	err := r.db.Preload("Report").Order("report_attachment_id DESC").Find(&attachments).Error
+	return attachments, err
 }
 
 func (r *ReportAttachmentRepositoryImpl) FindByReportID(reportId uint) ([]models.ReportAttachment, error) {

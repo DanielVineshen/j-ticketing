@@ -53,7 +53,13 @@ func (h *ReportHandler) CreateReport(c *fiber.Ctx) error {
 
 // GetReport retrieves a report by ID
 func (h *ReportHandler) GetReport(c *fiber.Ctx) error {
-	reportIdStr := c.Params("id")
+	reportIdStr := c.Query("reportId")
+	if reportIdStr == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "Report ID is required",
+		})
+	}
+
 	reportId, err := strconv.ParseUint(reportIdStr, 10, 32)
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -78,7 +84,7 @@ func (h *ReportHandler) GetReport(c *fiber.Ctx) error {
 }
 
 // ListReports retrieves all reports with optional filtering
-func (h *ReportHandler) ListReports(c *fiber.Ctx) error {
+func (h *ReportHandler) GetReports(c *fiber.Ctx) error {
 	reportType := c.Query("type")
 	frequency := c.Query("frequency")
 
@@ -104,14 +110,6 @@ func (h *ReportHandler) ListReports(c *fiber.Ctx) error {
 
 // UpdateReport updates an existing report
 func (h *ReportHandler) UpdateReport(c *fiber.Ctx) error {
-	reportIdStr := c.Params("id")
-	reportId, err := strconv.ParseUint(reportIdStr, 10, 32)
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid report ID",
-		})
-	}
-
 	var req dto.UpdateReportRequest
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -127,7 +125,7 @@ func (h *ReportHandler) UpdateReport(c *fiber.Ctx) error {
 		})
 	}
 
-	response, err := h.reportService.UpdateReport(uint(reportId), &req)
+	response, err := h.reportService.UpdateReport(&req)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": fmt.Sprintf("Failed to update report: %v", err),
@@ -139,15 +137,22 @@ func (h *ReportHandler) UpdateReport(c *fiber.Ctx) error {
 
 // DeleteReport soft deletes a report
 func (h *ReportHandler) DeleteReport(c *fiber.Ctx) error {
-	reportIdStr := c.Params("id")
-	reportId, err := strconv.ParseUint(reportIdStr, 10, 32)
-	if err != nil {
+	var req dto.DeleteReportRequest
+	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid report ID",
+			"error": "Invalid request body",
 		})
 	}
 
-	err = h.reportService.DeleteReport(uint(reportId))
+	// Validate request
+	if err := validation.ValidateStruct(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Validation failed",
+			"details": err.Error(),
+		})
+	}
+
+	err := h.reportService.DeleteReport(req.ReportId)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": fmt.Sprintf("Failed to delete report: %v", err),
@@ -194,7 +199,7 @@ func (h *ReportHandler) GenerateReport(c *fiber.Ctx) error {
 }
 
 // DownloadReport downloads a report attachment
-func (h *ReportHandler) DownloadReport(c *fiber.Ctx) error {
+func (h *ReportHandler) DownloadReportAttachment(c *fiber.Ctx) error {
 	attachmentIdStr := c.Params("attachmentId")
 	attachmentId, err := strconv.ParseUint(attachmentIdStr, 10, 32)
 	if err != nil {
@@ -310,4 +315,45 @@ func (h *ReportHandler) PreviewReport(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(models.NewBaseSuccessResponse(preview))
+}
+
+// GetReportAttachments retrieves all attachments for all reports
+func (h *ReportHandler) GetAllReportAttachments(c *fiber.Ctx) error {
+	attachments, err := h.reportService.GetAllReportAttachments()
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": fmt.Sprintf("Failed to retrieve all attachments: %v", err),
+		})
+	}
+
+	return c.JSON(models.NewBaseSuccessResponse(attachments))
+}
+
+// DeleteReportAttachment hard deletes a report attachment
+func (h *ReportHandler) DeleteReportAttachment(c *fiber.Ctx) error {
+	var req dto.DeleteReportAttachmentRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "Invalid request body",
+		})
+	}
+
+	// Validate request
+	if err := validation.ValidateStruct(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Validation failed",
+			"details": err.Error(),
+		})
+	}
+
+	err := h.reportService.DeleteReportAttachment(req.ReportAttachmentId)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": fmt.Sprintf("Failed to delete report attachment: %v", err),
+		})
+	}
+
+	return c.JSON(models.NewBaseSuccessResponse(fiber.Map{
+		"message": "Report attachment deleted successfully",
+	}))
 }

@@ -57,7 +57,7 @@ func (r *ReportRepositoryImpl) FindAll() ([]models.Report, error) {
 
 func (r *ReportRepositoryImpl) FindByType(reportType string) ([]models.Report, error) {
 	var reports []models.Report
-	err := r.db.Preload("ReportAttachments").Where("type = ? AND is_deleted = ?", reportType, false).Find(&reports).Error
+	err := r.db.Preload("ReportAttachments").Where("type = ? AND is_deleted = ?", reportType, false).Order("report_id DESC").Find(&reports).Error
 	return reports, err
 }
 
@@ -71,13 +71,13 @@ func (r *ReportRepositoryImpl) SoftDelete(id uint) error {
 
 func (r *ReportRepositoryImpl) FindActiveReports() ([]models.Report, error) {
 	var reports []models.Report
-	err := r.db.Preload("ReportAttachments").Where("is_deleted = ?", false).Find(&reports).Error
+	err := r.db.Preload("ReportAttachments").Where("is_deleted = ?", false).Order("report_id DESC").Find(&reports).Error
 	return reports, err
 }
 
 func (r *ReportRepositoryImpl) FindByFrequency(frequency string) ([]models.Report, error) {
 	var reports []models.Report
-	err := r.db.Preload("ReportAttachments").Where("frequency = ? AND is_deleted = ?", frequency, false).Find(&reports).Error
+	err := r.db.Preload("ReportAttachments").Where("frequency = ? AND is_deleted = ?", frequency, false).Order("report_id DESC").Find(&reports).Error
 	return reports, err
 }
 

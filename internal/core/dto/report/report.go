@@ -16,6 +16,7 @@ type CreateReportRequest struct {
 }
 
 type UpdateReportRequest struct {
+	ReportId    uint     `json:"reportId" validate:"required"`
 	Title       *string  `json:"title"`
 	DataOptions []string `json:"dataOptions"`
 	Frequency   *string  `json:"frequency" validate:"omitempty,oneof=one_time daily weekly monthly quarterly annual"`
@@ -41,6 +42,7 @@ type ReportResponse struct {
 type ReportAttachmentResponse struct {
 	ReportAttachmentId uint      `json:"reportAttachmentId"`
 	Type               string    `json:"type"`
+	EmailTo            string    `json:"emailTo"`
 	AttachmentName     string    `json:"attachmentName"`
 	AttachmentPath     string    `json:"attachmentPath"`
 	AttachmentSize     int64     `json:"attachmentSize"`
@@ -115,4 +117,12 @@ type SeriesConfig struct {
 type OrderedKeyValue struct {
 	Key   string      `json:"key"`
 	Value interface{} `json:"value"`
+}
+
+type DeleteReportRequest struct {
+	ReportId uint `json:"reportId" validate:"required"`
+}
+
+type DeleteReportAttachmentRequest struct {
+	ReportAttachmentId uint `json:"reportAttachmentId" validate:"required"`
 }

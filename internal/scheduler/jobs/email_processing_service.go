@@ -9,6 +9,7 @@ import (
 	"j-ticketing/pkg/email"
 	"j-ticketing/pkg/utils"
 	"log"
+	"strings"
 )
 
 // EmailProcessingService handles processing of ticket orders
@@ -44,7 +45,6 @@ func NewEmailProcessingService(
 }
 
 func (s *EmailProcessingService) ProcessPendingOrders() (int, error) {
-	// Retrieve orders that need processing, limit to 50 at a time to avoid overload
 	orders, err := s.orderTicketGroupRepo.FindEmailPendingOrderTicketGroups()
 	if err != nil {
 		return 0, fmt.Errorf("error finding orders to process: %w", err)
@@ -68,16 +68,7 @@ func (s *EmailProcessingService) ProcessPendingOrders() (int, error) {
 
 // processOrder processes a single order
 func (s *EmailProcessingService) processOrder(order *models.OrderTicketGroup) error {
-	log.Printf("Processing order %v", order)
-
-	orderTicketInfos, err := s.orderTicketInfoRepo.FindByOrderTicketGroupID(order.OrderTicketGroupId)
-	if err != nil {
-		return fmt.Errorf("error finding order ticker infos to process: %w", err)
-	}
-
-	if orderTicketInfos[0].EncryptedId == "" {
-
-	}
+	log.Printf("Processing ticket group order ID: %v", order.TicketGroupId)
 
 	ticketGroup, err := s.ticketGroupService.GetTicketGroup(order.TicketGroupId)
 	if err != nil {
@@ -92,7 +83,28 @@ func (s *EmailProcessingService) processOrder(order *models.OrderTicketGroup) er
 		// Only call the Zoo API if payment was successful
 		order, orderItems, ticketInfos, err = s.paymentService.PostToZooAPI(order.OrderNo)
 		if err != nil {
+			// Check if the error message contains "Expired transaction date."
+			if strings.Contains(err.Error(), "Expired transaction date.") && order != nil {
+				log.Printf("Order %s has expired transaction date, handling expired transaction logic", order.OrderNo)
+
+				//err = s.orderService.CreateOrderTicketLog("order", "Transaction Expired", "Order transaction date has expired", "QR Service", order)
+				//if err != nil {
+				//	log.Printf("Failed to create order ticket log for expired transaction: %v", err)
+				//}
+
+				// Sent as email true as there is no point in trying to get expired qr codes
+				order.IsEmailSent = true
+				err := s.orderTicketGroupRepo.Update(order)
+				if err != nil {
+					return err
+				}
+
+				// Skip further processing for this order
+				return fmt.Errorf("transaction date expired for order %s", order.OrderNo)
+			}
+
 			log.Printf("Error posting to Johor Zoo API: %v", err)
+			return err
 		} else {
 			err = s.orderService.CreateOrderTicketLog("order", "QR Code Assigned", "Order was assigned with qr codes for each ticket", "QR Service", order)
 			if err != nil {
@@ -141,7 +153,6 @@ func (s *EmailProcessingService) processOrder(order *models.OrderTicketGroup) er
 	err = s.emailService.SendTicketsEmail(order.BuyerEmail, orderOverview, orderItems, ticketInfos, []email.Attachment{pdfAttachment}, order.LangChosen)
 	if err != nil {
 		log.Printf("Failed to send tickets email to %s: %v", order.BuyerEmail, err)
-		// Continue anyway since the password has been reset
 	} else {
 		err = s.orderService.CreateOrderTicketLog("order", "Email Sent", "Email for the order was successfully sent out with its receipt", "Email Service", order)
 		if err != nil {

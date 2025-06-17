@@ -100,7 +100,7 @@ func (s *PaymentService) PostToZooAPI(orderNo string) (*models.OrderTicketGroup,
 	// Get the order ticket items
 	orderTickets, err := s.orderTicketInfoRepo.FindByOrderTicketGroupID(orderTicketGroup.OrderTicketGroupId)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("failed to get order tickets: %w", err)
+		return orderTicketGroup, nil, nil, fmt.Errorf("failed to get order tickets: %w", err)
 	}
 
 	// Build the request
@@ -129,13 +129,13 @@ func (s *PaymentService) PostToZooAPI(orderNo string) (*models.OrderTicketGroup,
 		// Convert to JSON
 		jsonData, err := json.Marshal(payload)
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("failed to marshal JSON: %w", err)
+			return orderTicketGroup, nil, nil, fmt.Errorf("failed to marshal JSON: %w", err)
 		}
 
 		// Get a fresh token from the token generation endpoint
 		token, err := generateZooAPIToken(generalModel)
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("failed to generate API token: %w", err)
+			return orderTicketGroup, nil, nil, fmt.Errorf("failed to generate API token: %w", err)
 		}
 
 		// Create a new HTTP client
@@ -145,7 +145,7 @@ func (s *PaymentService) PostToZooAPI(orderNo string) (*models.OrderTicketGroup,
 
 		req, err := http.NewRequest("POST", generalModel.ZooApiBaseUrl+generalModel.ZooQrEndpoint, bytes.NewBuffer(jsonData))
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("failed to create request: %w", err)
+			return orderTicketGroup, nil, nil, fmt.Errorf("failed to create request: %w", err)
 		}
 
 		// Add headers
@@ -155,7 +155,7 @@ func (s *PaymentService) PostToZooAPI(orderNo string) (*models.OrderTicketGroup,
 		// Send the request
 		resp, err := client.Do(req)
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("failed to send request: %w", err)
+			return orderTicketGroup, nil, nil, fmt.Errorf("failed to send request: %w", err)
 		}
 		defer func(Body io.ReadCloser) {
 			err := Body.Close()
@@ -167,26 +167,38 @@ func (s *PaymentService) PostToZooAPI(orderNo string) (*models.OrderTicketGroup,
 		// Read the response
 		body, err := io.ReadAll(resp.Body)
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("failed to read response: %w", err)
+			return orderTicketGroup, nil, nil, fmt.Errorf("failed to read response: %w", err)
 		}
 
 		// Check if the response status is OK
 		if resp.StatusCode != http.StatusOK {
-			return nil, nil, nil, fmt.Errorf("API returned non-OK status: %d, body: %s", resp.StatusCode, string(body))
+			// Parse the error response to get the specific message
+			var errorResponse struct {
+				Message string `json:"Message"`
+			}
+
+			// Try to parse the error response JSON
+			if jsonErr := json.Unmarshal(body, &errorResponse); jsonErr == nil && errorResponse.Message != "" {
+				// Return error with the specific message from the API
+				return orderTicketGroup, nil, nil, fmt.Errorf("API returned non-OK status: %d, message: %s", resp.StatusCode, errorResponse.Message)
+			}
+
+			// Fallback to original error format if JSON parsing fails
+			return orderTicketGroup, nil, nil, fmt.Errorf("API returned non-OK status: %d, body: %s", resp.StatusCode, string(body))
 		}
 
 		// Parse the response
 		var zooResponse payment.ZooTicketResponse
 		err = json.Unmarshal(body, &zooResponse)
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("failed to parse response: %w", err)
+			return orderTicketGroup, nil, nil, fmt.Errorf("failed to parse response: %w", err)
 		}
 
 		zooTicketInfos = zooResponse.Tickets
 
 		// Check if the status code is OK
 		if zooResponse.StatusCode != "OK" {
-			return nil, nil, nil, fmt.Errorf("API returned status code: %s", zooResponse.StatusCode)
+			return orderTicketGroup, nil, nil, fmt.Errorf("API returned status code: %s", zooResponse.StatusCode)
 		}
 
 		// Update each ticket with the data from the API
@@ -261,9 +273,9 @@ func (s *PaymentService) PostToZooAPI(orderNo string) (*models.OrderTicketGroup,
 		}
 	}
 
-	ticketInfos := ConvertZooTicketsToTicketInfo(zooTicketInfos, orderTicketGroup.LangChosen)
+	ticketInfos := s.ConvertZooTicketsToTicketInfo(zooTicketInfos, orderTicketGroup.LangChosen)
 
-	orderItems := ConvertZooTicketsToOrderItems(zooTicketInfos, orderTicketGroup.LangChosen)
+	orderItems := s.ConvertZooTicketsToOrderItems(zooTicketInfos, orderTicketGroup.LangChosen)
 
 	return orderTicketGroup, orderItems, ticketInfos, nil
 }
@@ -324,7 +336,7 @@ func generateZooAPIToken(generalModel *models.General) (string, error) {
 }
 
 // ConvertZooTicketsToTicketInfo converts tickets from Zoo API format to TicketInfo format for emails
-func ConvertZooTicketsToTicketInfo(zooTickets []payment.ZooTicketInfo, langChosen string) []email.TicketInfo {
+func (s *PaymentService) ConvertZooTicketsToTicketInfo(zooTickets []payment.ZooTicketInfo, langChosen string) []email.TicketInfo {
 	ticketInfos := make([]email.TicketInfo, 0, len(zooTickets))
 
 	for _, ticket := range zooTickets {
@@ -353,7 +365,7 @@ func ConvertZooTicketsToTicketInfo(zooTickets []payment.ZooTicketInfo, langChose
 
 // ConvertZooTicketsToOrderItems converts tickets from Zoo API format to OrderInfo format for emails
 // with grouping by ItemId to combine identical tickets
-func ConvertZooTicketsToOrderItems(zooTickets []payment.ZooTicketInfo, langChosen string) []email.OrderInfo {
+func (s *PaymentService) ConvertZooTicketsToOrderItems(zooTickets []payment.ZooTicketInfo, langChosen string) []email.OrderInfo {
 	// Use a map to group tickets by ItemId
 	ticketGroups := make(map[string]*struct {
 		Count     int
@@ -436,7 +448,7 @@ func (s *PaymentService) GenerateInternalQRCodes(orderNo string) (*models.OrderT
 	// Get the order ticket items
 	orderTickets, err := s.orderTicketInfoRepo.FindByOrderTicketGroupID(orderTicketGroup.OrderTicketGroupId)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("failed to get order tickets: %w", err)
+		return orderTicketGroup, nil, nil, fmt.Errorf("failed to get order tickets: %w", err)
 	}
 
 	// Build the request
@@ -491,9 +503,9 @@ func (s *PaymentService) GenerateInternalQRCodes(orderNo string) (*models.OrderT
 		}
 	}
 
-	ticketInfos := ConvertZooTicketsToTicketInfo(zooTicketInfos, orderTicketGroup.LangChosen)
+	ticketInfos := s.ConvertZooTicketsToTicketInfo(zooTicketInfos, orderTicketGroup.LangChosen)
 
-	orderItems := ConvertZooTicketsToOrderItems(zooTicketInfos, orderTicketGroup.LangChosen)
+	orderItems := s.ConvertZooTicketsToOrderItems(zooTicketInfos, orderTicketGroup.LangChosen)
 
 	return orderTicketGroup, orderItems, ticketInfos, nil
 }

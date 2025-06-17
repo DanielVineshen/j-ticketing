@@ -523,7 +523,6 @@ func (h *OrderHandler) CreateFreeOrderTicketGroup(c *fiber.Ctx) error {
 	err = h.emailService.SendTicketsEmail(orderTicketGroup.BuyerEmail, orderOverview, orderItems, ticketInfos, []email.Attachment{pdfAttachment}, orderTicketGroup.LangChosen)
 	if err != nil {
 		log.Printf("Failed to send tickets email to %s: %v", orderTicketGroup.BuyerEmail, err)
-		// Continue anyway since the password has been reset
 	} else {
 		err = h.orderService.CreateOrderTicketLog("order", "Email Sent", "Email for the order was successfully sent out with its receipt", "Email Service", orderTicketGroup)
 		if err != nil {

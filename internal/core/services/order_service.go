@@ -2,6 +2,7 @@
 package service
 
 import (
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -841,15 +842,53 @@ func (s *OrderService) CreateOrderTicketLog(logType string, title string, messag
 // Utility functions for generating IDs and tokens
 
 func generateOrderNumber() string {
-	// Format: ORD-YYYYMMDDHHmmss-XXXX
-	timestamp := time.Now().Format("20060102150405")
-	random := fmt.Sprintf("%04d", secureRandom.Intn(10000))
-	return fmt.Sprintf("ORD-%s-%s", timestamp, random)
+	// Generate 8 bytes of random data
+	bytes := make([]byte, 8)
+	_, err := rand.Read(bytes)
+	if err != nil {
+		// Fallback to timestamp if crypto/rand fails
+		return fmt.Sprintf("ORD-%d-%04d",
+			time.Now().UnixNano(),
+			time.Now().UnixNano()%10000)
+	}
+
+	// Convert to hex and take first 12 characters
+	hex := fmt.Sprintf("%x", bytes)[:12]
+
+	// Format: ORD-YYYYMMDD-HEXSTRING
+	dateStr := time.Now().Format("20060102")
+	return fmt.Sprintf("ORD-%s-%s", dateStr, hex)
 }
 
+//func generateOrderNumber() string {
+//	// Format: ORD-YYYYMMDDHHmmss-XXXX
+//	timestamp := time.Now().Format("20060102150405")
+//	random := fmt.Sprintf("%04d", secureRandom.Intn(10000))
+//	return fmt.Sprintf("ORD-%s-%s", timestamp, random)
+//}
+
 func generateBillId() string {
-	// Format: BILL-YYYYMMDDHHmmss-XXXX
-	timestamp := time.Now().Format("20060102150405")
-	random := fmt.Sprintf("%04d", secureRandom.Intn(10000))
-	return fmt.Sprintf("BILL-%s-%s", timestamp, random)
+	// Generate 8 bytes of random data
+	bytes := make([]byte, 8)
+	_, err := rand.Read(bytes)
+	if err != nil {
+		// Fallback to timestamp if crypto/rand fails
+		return fmt.Sprintf("BILL-%d-%04d",
+			time.Now().UnixNano(),
+			time.Now().UnixNano()%10000)
+	}
+
+	// Convert to hex and take first 12 characters
+	hex := fmt.Sprintf("%x", bytes)[:12]
+
+	// Format: BILL-YYYYMMDD-HEXSTRING
+	dateStr := time.Now().Format("20060102")
+	return fmt.Sprintf("BILL-%s-%s", dateStr, hex)
 }
+
+//func generateBillId() string {
+//	// Format: BILL-YYYYMMDDHHmmss-XXXX
+//	timestamp := time.Now().Format("20060102150405")
+//	random := fmt.Sprintf("%04d", secureRandom.Intn(10000))
+//	return fmt.Sprintf("BILL-%s-%s", timestamp, random)
+//}

@@ -206,7 +206,6 @@ func (h *PaymentHandler) PaymentReturn(c *fiber.Ctx) error {
 			err = h.emailService.SendTicketsEmail(order.BuyerEmail, orderOverview, orderItems, ticketInfos, []email.Attachment{pdfAttachment}, order.LangChosen)
 			if err != nil {
 				log.Printf("Failed to send tickets email to %s: %v", order.BuyerEmail, err)
-				// Continue anyway since the password has been reset
 			} else {
 				err = h.orderService.CreateOrderTicketLog("order", "Email Sent", "Email for the order was successfully sent out with its receipt", "Email Service", order)
 				if err != nil {
@@ -572,7 +571,6 @@ func (h *PaymentHandler) PaymentRedirect(c *fiber.Ctx) error {
 			err = h.emailService.SendTicketsEmail(order.BuyerEmail, orderOverview, orderItems, ticketInfos, []email.Attachment{pdfAttachment}, order.LangChosen)
 			if err != nil {
 				log.Printf("Failed to send tickets email to %s: %v", order.BuyerEmail, err)
-				// Continue anyway since the password has been reset
 			} else {
 				err = h.orderService.CreateOrderTicketLog("order", "Email Sent", "Email for the order was successfully sent out with its receipt", "Email Service", order)
 				if err != nil {

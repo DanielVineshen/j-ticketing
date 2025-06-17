@@ -45,7 +45,6 @@ func NewEmailProcessingService(
 }
 
 func (s *EmailProcessingService) ProcessPendingOrders() (int, error) {
-	// Retrieve orders that need processing, limit to 50 at a time to avoid overload
 	orders, err := s.orderTicketGroupRepo.FindEmailPendingOrderTicketGroups()
 	if err != nil {
 		return 0, fmt.Errorf("error finding orders to process: %w", err)
@@ -154,7 +153,6 @@ func (s *EmailProcessingService) processOrder(order *models.OrderTicketGroup) er
 	err = s.emailService.SendTicketsEmail(order.BuyerEmail, orderOverview, orderItems, ticketInfos, []email.Attachment{pdfAttachment}, order.LangChosen)
 	if err != nil {
 		log.Printf("Failed to send tickets email to %s: %v", order.BuyerEmail, err)
-		// Continue anyway since the password has been reset
 	} else {
 		err = s.orderService.CreateOrderTicketLog("order", "Email Sent", "Email for the order was successfully sent out with its receipt", "Email Service", order)
 		if err != nil {

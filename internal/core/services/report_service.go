@@ -470,7 +470,7 @@ func (s *ReportService) addSalesByAttractionData(reportData *dto.ExcelReportData
 		if attraction.TotalOrders > 0 {
 			chartData = append(chartData, map[string]interface{}{
 				"Attraction": attraction.TicketGroupName,
-				"Revenue":    attraction.TotalRevenue,
+				"Orders":     attraction.TotalOrders,
 			})
 		}
 	}
@@ -483,7 +483,7 @@ func (s *ReportService) addSalesByAttractionData(reportData *dto.ExcelReportData
 		ChartConfig: &dto.ChartConfig{
 			ChartType: "pie",
 			XAxis:     "Attraction",
-			YAxis:     "Revenue",
+			YAxis:     "Orders",
 			Data:      chartData,
 		},
 	}
@@ -560,7 +560,7 @@ func (s *ReportService) addSalesByPaymentMethodData(reportData *dto.ExcelReportD
 
 		chartData = append(chartData, map[string]interface{}{
 			"PaymentMethod": paymentMethod.PaymentMethod,
-			"Revenue":       paymentMethod.TotalRevenue,
+			"Orders":        paymentMethod.TotalOrders,
 		})
 	}
 
@@ -572,7 +572,7 @@ func (s *ReportService) addSalesByPaymentMethodData(reportData *dto.ExcelReportD
 		ChartConfig: &dto.ChartConfig{
 			ChartType: "pie",
 			XAxis:     "PaymentMethod",
-			YAxis:     "Revenue",
+			YAxis:     "Orders",
 			Data:      chartData,
 		},
 	}
@@ -608,7 +608,7 @@ func (s *ReportService) addSalesByNationalityData(reportData *dto.ExcelReportDat
 
 		chartData = append(chartData, map[string]interface{}{
 			"Nationality": nationality.Nationality,
-			"Revenue":     nationality.TotalRevenue,
+			"Orders":      nationality.TotalOrders,
 		})
 
 		if nationality.Nationality == "Local" {
@@ -630,7 +630,7 @@ func (s *ReportService) addSalesByNationalityData(reportData *dto.ExcelReportDat
 		ChartConfig: &dto.ChartConfig{
 			ChartType: "pie",
 			XAxis:     "Nationality",
-			YAxis:     "Revenue",
+			YAxis:     "Orders",
 			Data:      chartData,
 		},
 	}

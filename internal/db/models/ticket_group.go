@@ -93,11 +93,12 @@ type TicketGroup struct {
 
 	// Relationships defined without foreign key constraints
 	// These will be used for Go code navigation but won't create DB constraints
-	OrderTicketGroups []OrderTicketGroup `gorm:"foreignKey:TicketGroupId"`
-	GroupGalleries    []GroupGallery     `gorm:"foreignKey:TicketGroupId"`
-	TicketDetails     []TicketDetail     `gorm:"foreignKey:TicketGroupId"`
-	TicketTags        []TicketTag        `gorm:"foreignKey:TicketGroupId"`
-	TicketVariants    []TicketVariant    `gorm:"foreignKey:TicketGroupId"`
+	OrderTicketGroups    []OrderTicketGroup    `gorm:"foreignKey:TicketGroupId"`
+	GroupGalleries       []GroupGallery        `gorm:"foreignKey:TicketGroupId"`
+	TicketDetails        []TicketDetail        `gorm:"foreignKey:TicketGroupId"`
+	TicketTags           []TicketTag           `gorm:"foreignKey:TicketGroupId"`
+	TicketVariants       []TicketVariant       `gorm:"foreignKey:TicketGroupId"`
+	RailMenuTicketGroups []RailMenuTicketGroup `gorm:"foreignKey:TicketGroupId"`
 }
 
 // TableName overrides the table name

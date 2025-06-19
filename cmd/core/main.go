@@ -89,6 +89,8 @@ func main() {
 	generalRepo := repositories.NewGeneralRepository(database)
 	reportRepo := repositories.NewReportRepository(database)
 	reportAttachmentRepo := repositories.NewReportAttachmentRepository(database)
+	railMenuRepo := repositories.NewRailMenuRepository(database)
+	railMenuTicketGroupRepo := repositories.NewRailMenuTicketGroupRepository(database)
 
 	generalModel, _ := generalRepo.FindFirst()
 
@@ -160,6 +162,7 @@ func main() {
 	orderTicketGroupService := service.NewOrderTicketGroupService(orderTicketGroupRepo, ticketGroupRepo)
 	excelService := service.NewExcelService()
 	reportService := service.NewReportService(reportRepo, reportAttachmentRepo, orderTicketGroupService, memberAnalyticsService, salesAnalyticsService, excelService, emailService)
+	railMenuService := service.NewRailMenuService(railMenuRepo, railMenuTicketGroupRepo, ticketGroupRepo)
 
 	// Initialize handlers
 	memberAnalyticsHandler := handlers.NewMemberAnalyticsHandler(memberAnalyticsService)
@@ -179,6 +182,7 @@ func main() {
 	generalHandler := handlers.NewGeneralHandler(generalService, *notificationService)
 	onsiteVisitorsAnalyticsHandler := handlers.NewOnsiteVisitorsAnalyticsHandler(orderTicketGroupService, customerService)
 	reportHandler := handlers.NewReportHandler(reportService)
+	railMenuHandler := handlers.NewRailMenuHandler(railMenuService, notificationService)
 
 	// Create Fiber app with adapted error handler for slog
 	app := fiber.New(fiber.Config{
@@ -214,6 +218,7 @@ func main() {
 	routes.SetupGeneralRoutes(app, generalHandler, jwtService)
 	routes.SetupOnsiteVisitorsAnalyticsRoutes(app, onsiteVisitorsAnalyticsHandler, jwtService)
 	routes.SetupReportRoutes(app, reportHandler, jwtService)
+	routes.SetupRailMenuRoutes(app, railMenuHandler, jwtService)
 
 	// Start server
 	addr := fmt.Sprintf(":%s", cfg.Server.CorePort)

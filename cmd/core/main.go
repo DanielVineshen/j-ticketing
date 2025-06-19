@@ -162,7 +162,7 @@ func main() {
 	orderTicketGroupService := service.NewOrderTicketGroupService(orderTicketGroupRepo, ticketGroupRepo)
 	excelService := service.NewExcelService()
 	reportService := service.NewReportService(reportRepo, reportAttachmentRepo, orderTicketGroupService, memberAnalyticsService, salesAnalyticsService, excelService, emailService)
-	railMenuService := service.NewRailMenuService(railMenuRepo, railMenuTicketGroupRepo, ticketGroupRepo)
+	railMenuService := service.NewRailMenuService(railMenuRepo, railMenuTicketGroupRepo, ticketGroupRepo, tagRepo)
 
 	// Initialize handlers
 	memberAnalyticsHandler := handlers.NewMemberAnalyticsHandler(memberAnalyticsService)

@@ -4,10 +4,10 @@ package service
 import (
 	"database/sql"
 	"fmt"
-	"strings"
 	"time"
 
-	"j-ticketing/internal/core/dto/rail_menu"
+	dto "j-ticketing/internal/core/dto/rail_menu"
+	tgDto "j-ticketing/internal/core/dto/ticket_group"
 	"j-ticketing/internal/db/models"
 	"j-ticketing/internal/db/repositories"
 )
@@ -17,6 +17,7 @@ type RailMenuService struct {
 	railMenuRepo            *repositories.RailMenuRepository
 	railMenuTicketGroupRepo *repositories.RailMenuTicketGroupRepository
 	ticketGroupRepo         *repositories.TicketGroupRepository
+	tagRepo                 *repositories.TagRepository
 }
 
 // NewRailMenuService creates a new rail menu service
@@ -24,11 +25,13 @@ func NewRailMenuService(
 	railMenuRepo *repositories.RailMenuRepository,
 	railMenuTicketGroupRepo *repositories.RailMenuTicketGroupRepository,
 	ticketGroupRepo *repositories.TicketGroupRepository,
+	tagRepo *repositories.TagRepository,
 ) *RailMenuService {
 	return &RailMenuService{
 		railMenuRepo:            railMenuRepo,
 		railMenuTicketGroupRepo: railMenuTicketGroupRepo,
 		ticketGroupRepo:         ticketGroupRepo,
+		tagRepo:                 tagRepo,
 	}
 }
 
@@ -38,10 +41,7 @@ func (s *RailMenuService) GetRailMenusWithTicketGroups(userRole string) (*dto.Ra
 	var railMenus []models.RailMenu
 	var err error
 
-	// Check if user has admin privileges
-	isAdmin := isAdminRole(userRole)
-
-	if isAdmin {
+	if userRole == "admin" {
 		// Admin users see all rail menus
 		railMenus, err = s.railMenuRepo.FindAll()
 	} else {
@@ -70,10 +70,16 @@ func (s *RailMenuService) CreateRailMenu(req *dto.CreateRailMenuRequest) (*dto.C
 	// Get current Malaysian time
 	malaysianTime := getCurrentMalaysianTime()
 
+	// Get the next available placement position
+	nextPlacement, err := s.getNextPlacement()
+	if err != nil {
+		return nil, fmt.Errorf("failed to determine placement position: %w", err)
+	}
+
 	// Create the rail menu model
 	railMenu := models.RailMenu{
 		Name:        req.Name,
-		Placement:   req.Placement,
+		Placement:   nextPlacement,
 		StartDate:   req.StartDate,
 		UpdatedDate: malaysianTime,
 		IsActive:    true, // Default to active
@@ -246,41 +252,76 @@ func (s *RailMenuService) convertToRailMenuDTO(railMenu models.RailMenu) dto.Rai
 		IsActive:     railMenu.IsActive,
 		CreatedAt:    railMenu.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		UpdatedAt:    railMenu.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		TicketGroups: make([]dto.RailMenuTicketGroupDTO, 0),
+		TicketGroups: make([]tgDto.TicketGroupDTO, 0),
 	}
 
-	// Handle nullable end date
-	if railMenu.EndDate.Valid {
-		railMenuDTO.EndDate = &railMenu.EndDate.String
-	}
-
-	// Convert associated ticket groups
-	for _, association := range railMenu.RailMenuTicketGroups {
-		if association.TicketGroup.TicketGroupId != 0 {
-			ticketGroupDTO := dto.RailMenuTicketGroupDTO{
-				TicketGroupId: association.TicketGroup.TicketGroupId,
-				GroupNameBm:   association.TicketGroup.GroupNameBm,
-				GroupNameEn:   association.TicketGroup.GroupNameEn,
-				GroupNameCn:   association.TicketGroup.GroupNameCn,
-				GroupDescBm:   association.TicketGroup.GroupDescBm,
-				GroupDescEn:   association.TicketGroup.GroupDescEn,
-				GroupDescCn:   association.TicketGroup.GroupDescCn,
-				Placement:     association.TicketGroup.Placement,
-				GroupType:     association.TicketGroup.GroupType,
-			}
-
-			// Handle nullable active start date
-			if association.TicketGroup.ActiveStartDate.Valid {
-				ticketGroupDTO.ActiveStartDate = association.TicketGroup.ActiveStartDate.String
-			}
-
-			// Handle nullable active end date
-			if association.TicketGroup.ActiveEndDate.Valid {
-				ticketGroupDTO.ActiveEndDate = &association.TicketGroup.ActiveEndDate.String
-			}
-
-			railMenuDTO.TicketGroups = append(railMenuDTO.TicketGroups, ticketGroupDTO)
+	// Populate the response with ticket groups
+	for _, railMenuTicketGroup := range railMenu.RailMenuTicketGroups {
+		// Get tags for this ticket group
+		tags, err := s.tagRepo.FindByTicketGroupID(railMenuTicketGroup.TicketGroupId)
+		if err != nil {
+			return railMenuDTO
 		}
+
+		// Map tags to DTOs
+		tagDTOs := make([]tgDto.TagDTO, 0, len(tags))
+		for _, tag := range tags {
+			tagDTOs = append(tagDTOs, tgDto.TagDTO{
+				TagId:   tag.TagId,
+				TagName: tag.TagName,
+				TagDesc: tag.TagDesc,
+			})
+		}
+
+		ticketGroup := railMenuTicketGroup.TicketGroup
+
+		// Create the ticket group DTO
+		ticketGroupDTO := tgDto.TicketGroupDTO{
+			TicketGroupId:          ticketGroup.TicketGroupId,
+			Placement:              ticketGroup.Placement,
+			OrderTicketLimit:       ticketGroup.OrderTicketLimit,
+			ScanSetting:            ticketGroup.ScanSetting,
+			GroupType:              ticketGroup.GroupType,
+			GroupNameBm:            ticketGroup.GroupNameBm,
+			GroupNameEn:            ticketGroup.GroupNameEn,
+			GroupNameCn:            ticketGroup.GroupNameCn,
+			GroupDescBm:            ticketGroup.GroupDescBm,
+			GroupDescEn:            ticketGroup.GroupDescEn,
+			GroupDescCn:            ticketGroup.GroupDescCn,
+			GroupRedirectionSpanBm: nullStringToPointer(ticketGroup.GroupRedirectionSpanBm),
+			GroupRedirectionSpanEn: nullStringToPointer(ticketGroup.GroupRedirectionSpanEn),
+			GroupRedirectionSpanCn: nullStringToPointer(ticketGroup.GroupRedirectionSpanCn),
+			GroupRedirectionUrl:    nullStringToPointer(ticketGroup.GroupRedirectionUrl),
+			GroupSlot1Bm:           nullStringToPointer(ticketGroup.GroupSlot1Bm),
+			GroupSlot1En:           nullStringToPointer(ticketGroup.GroupSlot1En),
+			GroupSlot1Cn:           nullStringToPointer(ticketGroup.GroupSlot1Cn),
+			GroupSlot2Bm:           nullStringToPointer(ticketGroup.GroupSlot2Bm),
+			GroupSlot2En:           nullStringToPointer(ticketGroup.GroupSlot2En),
+			GroupSlot2Cn:           nullStringToPointer(ticketGroup.GroupSlot2Cn),
+			GroupSlot3Bm:           nullStringToPointer(ticketGroup.GroupSlot3Bm),
+			GroupSlot3En:           nullStringToPointer(ticketGroup.GroupSlot3En),
+			GroupSlot3Cn:           nullStringToPointer(ticketGroup.GroupSlot3Cn),
+			GroupSlot4Bm:           nullStringToPointer(ticketGroup.GroupSlot4Bm),
+			GroupSlot4En:           nullStringToPointer(ticketGroup.GroupSlot4En),
+			GroupSlot4Cn:           nullStringToPointer(ticketGroup.GroupSlot4Cn),
+			PricePrefixBm:          ticketGroup.PricePrefixBm,
+			PricePrefixEn:          ticketGroup.PricePrefixEn,
+			PricePrefixCn:          ticketGroup.PricePrefixCn,
+			PriceSuffixBm:          ticketGroup.PriceSuffixBm,
+			PriceSuffixEn:          ticketGroup.PriceSuffixEn,
+			PriceSuffixCn:          ticketGroup.PriceSuffixCn,
+			AttachmentName:         ticketGroup.AttachmentName,
+			AttachmentPath:         ticketGroup.AttachmentPath,
+			AttachmentSize:         ticketGroup.AttachmentSize,
+			ContentType:            ticketGroup.ContentType,
+			UniqueExtension:        ticketGroup.UniqueExtension,
+			ActiveStartDate:        nullStringToPointer(ticketGroup.ActiveStartDate),
+			ActiveEndDate:          nullStringToPointer(ticketGroup.ActiveEndDate),
+			IsActive:               ticketGroup.IsActive,
+			Tags:                   tagDTOs,
+		}
+
+		railMenuDTO.TicketGroups = append(railMenuDTO.TicketGroups, ticketGroupDTO)
 	}
 
 	return railMenuDTO
@@ -299,17 +340,13 @@ func getCurrentMalaysianTime() string {
 	return time.Now().In(malaysianLocation).Format("2006-01-02")
 }
 
-// isAdminRole checks if the user role has admin privileges
-func isAdminRole(role string) bool {
-	adminRoles := []string{"ADMIN", "MEMBER", "SYSADMIN"}
-
-	// Convert to uppercase for case-insensitive comparison
-	upperRole := strings.ToUpper(role)
-
-	for _, adminRole := range adminRoles {
-		if upperRole == adminRole {
-			return true
-		}
+// getNextPlacement gets the next available placement position
+func (s *RailMenuService) getNextPlacement() (int, error) {
+	maxPlacement, err := s.railMenuRepo.GetMaxPlacement()
+	if err != nil {
+		return 0, fmt.Errorf("failed to get max placement: %w", err)
 	}
-	return false
+
+	// Return next placement (max + 1, or 1 if no records exist)
+	return maxPlacement + 1, nil
 }

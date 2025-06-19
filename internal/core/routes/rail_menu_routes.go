@@ -14,12 +14,13 @@ func SetupRailMenuRoutes(app *fiber.App, railMenuHandler *handlers.RailMenuHandl
 	railMenus := app.Group("/api/railMenus")
 
 	// Public routes (no authentication required)
-	railMenus.Get("/", railMenuHandler.GetRailMenusWithTicketGroups) // Get all rail menus with ticket groups
+	railMenus.Get("/customer", railMenuHandler.GetCustomerRailMenusWithTicketGroups) // Get all rail menus with ticket groups
 
 	// CRUD operations
-	railMenus.Post("/", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), railMenuHandler.CreateRailMenu)               // Create new rail menu
-	railMenus.Put("/", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), railMenuHandler.UpdateRailMenu)                // Update rail menu basic details
-	railMenus.Put("/placements", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), railMenuHandler.UpdateAllPlacements) // Update all rail menu placements
+	railMenus.Get("/", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), railMenuHandler.GetAdminRailMenusWithTicketGroups) // Get all rail menus with ticket groups
+	railMenus.Post("/", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), railMenuHandler.CreateRailMenu)                   // Create new rail menu
+	railMenus.Put("/", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), railMenuHandler.UpdateRailMenu)                    // Update rail menu basic details
+	railMenus.Put("/placements", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), railMenuHandler.UpdateAllPlacements)     // Update all rail menu placements
 
 	// Ticket group assignment operations
 	railMenus.Post("/ticketGroups", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), railMenuHandler.AssignTicketGroups)   // Assign ticket groups to rail menu

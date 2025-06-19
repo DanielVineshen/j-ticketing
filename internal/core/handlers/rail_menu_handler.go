@@ -26,15 +26,21 @@ func NewRailMenuHandler(railMenuService *services.RailMenuService, notificationS
 	}
 }
 
-// GetRailMenusWithTicketGroups retrieves all rail menus with their associated ticket groups
-func (h *RailMenuHandler) GetRailMenusWithTicketGroups(c *fiber.Ctx) error {
-	// Get user role from context (if authenticated)
-	var userRole string
-	if role, ok := c.Locals("role").(string); ok {
-		userRole = role
+// GetAdminRailMenusWithTicketGroups retrieves all rail menus with their associated ticket groups
+func (h *RailMenuHandler) GetAdminRailMenusWithTicketGroups(c *fiber.Ctx) error {
+	response, err := h.railMenuService.GetRailMenusWithTicketGroups("admin")
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": fmt.Sprintf("Failed to retrieve rail menus: %v", err),
+		})
 	}
 
-	response, err := h.railMenuService.GetRailMenusWithTicketGroups(userRole)
+	return c.JSON(models.NewBaseSuccessResponse(response))
+}
+
+// GetCustomerRailMenusWithTicketGroups retrieves all rail menus with their associated ticket groups
+func (h *RailMenuHandler) GetCustomerRailMenusWithTicketGroups(c *fiber.Ctx) error {
+	response, err := h.railMenuService.GetRailMenusWithTicketGroups("customer")
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": fmt.Sprintf("Failed to retrieve rail menus: %v", err),

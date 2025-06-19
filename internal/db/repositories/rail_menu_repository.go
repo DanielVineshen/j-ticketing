@@ -115,3 +115,12 @@ func (r *RailMenuRepository) FindActiveAndCurrent() ([]models.RailMenu, error) {
 		Find(&railMenus)
 	return railMenus, result.Error
 }
+
+// GetMaxPlacement returns the highest placement number
+func (r *RailMenuRepository) GetMaxPlacement() (int, error) {
+	var maxPlacement int
+	result := r.db.Model(&models.RailMenu{}).
+		Select("COALESCE(MAX(placement), 0)").
+		Scan(&maxPlacement)
+	return maxPlacement, result.Error
+}

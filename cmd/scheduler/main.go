@@ -174,7 +174,7 @@ func main() {
 	addr := fmt.Sprintf(":%s", cfg.Server.SchedulerPort)
 	slogger.Info("Server starting",
 		"address", addr,
-		"version", "0.1")
+		"version", "1.0.0")
 
 	if err := app.Listen(addr); err != nil {
 		slogger.Error("Error starting server", "error", err)

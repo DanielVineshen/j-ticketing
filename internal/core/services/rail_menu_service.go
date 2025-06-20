@@ -78,7 +78,9 @@ func (s *RailMenuService) CreateRailMenu(req *dto.CreateRailMenuRequest) (*dto.C
 
 	// Create the rail menu model
 	railMenu := models.RailMenu{
-		Name:        req.Name,
+		NameBm:      req.NameBm,
+		NameEn:      req.NameEn,
+		NameCn:      req.NameCn,
 		Placement:   nextPlacement,
 		StartDate:   req.StartDate,
 		UpdatedDate: malaysianTime,
@@ -120,7 +122,9 @@ func (s *RailMenuService) UpdateRailMenu(railMenuID uint, req *dto.UpdateRailMen
 	malaysianTime := getCurrentMalaysianTime()
 
 	// Update the fields
-	existingRailMenu.Name = req.Name
+	existingRailMenu.NameBm = req.NameBm
+	existingRailMenu.NameEn = req.NameEn
+	existingRailMenu.NameCn = req.NameCn
 	existingRailMenu.StartDate = req.StartDate
 	existingRailMenu.UpdatedDate = malaysianTime
 	existingRailMenu.UpdatedAt = time.Now()
@@ -245,7 +249,9 @@ func (s *RailMenuService) RemoveTicketGroups(railMenuID uint, req *dto.RemoveTic
 func (s *RailMenuService) convertToRailMenuDTO(railMenu models.RailMenu) dto.RailMenuDTO {
 	railMenuDTO := dto.RailMenuDTO{
 		RailMenuId:   railMenu.RailMenuId,
-		Name:         railMenu.Name,
+		NameBm:       railMenu.NameBm,
+		NameEn:       railMenu.NameEn,
+		NameCn:       railMenu.NameCn,
 		Placement:    railMenu.Placement,
 		StartDate:    railMenu.StartDate,
 		EndDate:      nullStringToPointer(railMenu.EndDate),

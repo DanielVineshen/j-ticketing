@@ -10,7 +10,9 @@ type RailMenuResponse struct {
 // RailMenuDTO represents the data transfer object for a rail menu
 type RailMenuDTO struct {
 	RailMenuId   uint                 `json:"railMenuId"`
-	Name         string               `json:"name"`
+	NameBm       string               `json:"nameBm"`
+	NameEn       string               `json:"nameEn"`
+	NameCn       string               `json:"nameCn"`
 	Placement    int                  `json:"placement"`
 	StartDate    string               `json:"startDate"`
 	EndDate      *string              `json:"endDate"`

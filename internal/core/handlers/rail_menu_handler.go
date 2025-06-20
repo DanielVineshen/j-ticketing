@@ -6,10 +6,11 @@ import (
 	services "j-ticketing/internal/core/services"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
 	dto "j-ticketing/internal/core/dto/rail_menu"
 	"j-ticketing/pkg/models"
 	"j-ticketing/pkg/validation"
+
+	"github.com/gofiber/fiber/v2"
 )
 
 // RailMenuHandler handles rail menu-related HTTP requests
@@ -85,7 +86,7 @@ func (h *RailMenuHandler) CreateRailMenu(c *fiber.Ctx) error {
 		"ADMIN",
 		"CREATE",
 		"Rail Menu Created",
-		fmt.Sprintf("Rail menu '%s' has been created", req.Name),
+		fmt.Sprintf("Rail menu '%s' has been created", req.NameEn),
 		time.Now().Format("2006-01-02 15:04:05"),
 	)
 
@@ -127,7 +128,7 @@ func (h *RailMenuHandler) UpdateRailMenu(c *fiber.Ctx) error {
 		"ADMIN",
 		"UPDATE",
 		"Rail Menu Updated",
-		fmt.Sprintf("Rail menu '%s' has been updated", req.Name),
+		fmt.Sprintf("Rail menu '%s' has been updated", req.NameEn),
 		time.Now().Format("2006-01-02 15:04:05"),
 	)
 

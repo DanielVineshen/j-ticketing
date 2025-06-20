@@ -9,7 +9,9 @@ import (
 // RailMenu represents the rail_menu table
 type RailMenu struct {
 	RailMenuId  uint           `gorm:"primaryKey;column:rail_menu_id;type:bigint unsigned AUTO_INCREMENT"`
-	Name        string         `gorm:"column:name;type:varchar(255);not null"`
+	NameBm      string         `gorm:"column:name_cn;type:varchar(255);not null"`
+	NameEn      string         `gorm:"column:name_en;type:varchar(255);not null"`
+	NameCn      string         `gorm:"column:name_bm;type:varchar(255);not null"`
 	Placement   int            `gorm:"column:placement;type:int;not null"`
 	StartDate   string         `gorm:"column:start_date;type:varchar(255);not null"`
 	EndDate     sql.NullString `gorm:"column:end_date;type:varchar(255);null"`

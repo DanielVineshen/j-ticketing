@@ -20,6 +20,7 @@ func SetupRailMenuRoutes(app *fiber.App, railMenuHandler *handlers.RailMenuHandl
 	railMenus.Get("/", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), railMenuHandler.GetAdminRailMenusWithTicketGroups) // Get all rail menus with ticket groups
 	railMenus.Post("/", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), railMenuHandler.CreateRailMenu)                   // Create new rail menu
 	railMenus.Put("/", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), railMenuHandler.UpdateRailMenu)                    // Update rail menu basic details
+	railMenus.Delete("/", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), railMenuHandler.DeleteRailMenu)                 // Delete rail menu
 	railMenus.Put("/placements", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), railMenuHandler.UpdateAllPlacements)     // Update all rail menu placements
 
 	// Ticket group assignment operations

@@ -44,3 +44,8 @@ type RemoveTicketGroupRequest struct {
 	RailMenuId     uint   `json:"railMenuId" validate:"required"`
 	TicketGroupIds []uint `json:"ticketGroupIds" validate:"required,dive,min=1"`
 }
+
+// DeleteRailMenuRequest represents the request structure for deleting a rail menu
+type DeleteRailMenuRequest struct {
+	RailMenuId uint `json:"railMenuId" validate:"required"`
+}

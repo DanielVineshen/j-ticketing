@@ -49,3 +49,8 @@ type RemoveTicketGroupResponse struct {
 	Message      string `json:"message"`
 	RemovedCount int    `json:"removedCount"`
 }
+
+// DeleteRailMenuResponse represents the response structure for deleting a rail menu
+type DeleteRailMenuResponse struct {
+	Message string `json:"message"`
+}

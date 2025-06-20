@@ -147,6 +147,29 @@ func (s *RailMenuService) UpdateRailMenu(railMenuID uint, req *dto.UpdateRailMen
 	}, nil
 }
 
+// DeleteRailMenu deletes a rail menu and all its associations
+func (s *RailMenuService) DeleteRailMenu(req *dto.DeleteRailMenuRequest) (*dto.DeleteRailMenuResponse, *models.RailMenu, error) {
+	// Verify rail menu exists
+	existingRailMenu, err := s.railMenuRepo.FindByID(req.RailMenuId)
+	if err != nil {
+		return nil, nil, fmt.Errorf("rail menu not found: %w", err)
+	}
+
+	// First, delete all ticket group associations
+	if err := s.railMenuTicketGroupRepo.DeleteByRailMenuID(req.RailMenuId); err != nil {
+		return nil, existingRailMenu, fmt.Errorf("failed to delete rail menu ticket group associations: %w", err)
+	}
+
+	// Then, delete the rail menu itself
+	if err := s.railMenuRepo.Delete(req.RailMenuId); err != nil {
+		return nil, existingRailMenu, fmt.Errorf("failed to delete rail menu: %w", err)
+	}
+
+	return &dto.DeleteRailMenuResponse{
+		Message: fmt.Sprintf("Rail menu '%s' deleted successfully", existingRailMenu.Name),
+	}, existingRailMenu, nil
+}
+
 // UpdateAllPlacements updates the placement order of all rail menus
 func (s *RailMenuService) UpdateAllPlacements(req *dto.UpdatePlacementRequest) (*dto.UpdatePlacementResponse, error) {
 	updatedCount := 0

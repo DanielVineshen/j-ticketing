@@ -3,12 +3,12 @@ package handlers
 
 import (
 	"fmt"
-	services "j-ticketing/internal/core/services"
-	"time"
-
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/log"
 	dto "j-ticketing/internal/core/dto/rail_menu"
+	services "j-ticketing/internal/core/services"
 	"j-ticketing/pkg/models"
+	"j-ticketing/pkg/utils"
 	"j-ticketing/pkg/validation"
 )
 
@@ -52,11 +52,6 @@ func (h *RailMenuHandler) GetCustomerRailMenusWithTicketGroups(c *fiber.Ctx) err
 
 // CreateRailMenu creates a new rail menu
 func (h *RailMenuHandler) CreateRailMenu(c *fiber.Ctx) error {
-	adminFullName, ok := c.Locals("fullName").(string)
-	if !ok {
-		adminFullName = "Unknown Admin"
-	}
-
 	var req dto.CreateRailMenuRequest
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -79,26 +74,34 @@ func (h *RailMenuHandler) CreateRailMenu(c *fiber.Ctx) error {
 		})
 	}
 
+	adminFullName := c.Locals("fullName").(string)
+	adminRole := c.Locals("role").(string)
+
+	malaysiaTime, err := utils.FormatCurrentMalaysiaTime(utils.FullDateTimeFormat)
+	if err != nil {
+		return err
+	}
+	message := fmt.Sprintf("Rail menu '%s' has been created", req.Name)
 	// Create notification
-	go h.notificationService.CreateNotification(
-		adminFullName,
-		"ADMIN",
-		"CREATE",
-		"Rail Menu Created",
-		fmt.Sprintf("Rail menu '%s' has been created", req.Name),
-		time.Now().Format("2006-01-02 15:04:05"),
-	)
+	go func() {
+		err := h.notificationService.CreateNotification(
+			adminFullName,
+			adminRole,
+			"Rail Menu",
+			"Create rail menu",
+			message,
+			malaysiaTime,
+		)
+		if err != nil {
+			log.Error("Failed to create notification for create rail menu: ", err.Error())
+		}
+	}()
 
 	return c.Status(fiber.StatusCreated).JSON(models.NewBaseSuccessResponse(response))
 }
 
 // UpdateRailMenu updates an existing rail menu's basic details
 func (h *RailMenuHandler) UpdateRailMenu(c *fiber.Ctx) error {
-	adminFullName, ok := c.Locals("fullName").(string)
-	if !ok {
-		adminFullName = "Unknown Admin"
-	}
-
 	var req dto.UpdateRailMenuRequest
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -121,26 +124,84 @@ func (h *RailMenuHandler) UpdateRailMenu(c *fiber.Ctx) error {
 		})
 	}
 
+	adminFullName := c.Locals("fullName").(string)
+	adminRole := c.Locals("role").(string)
+
+	malaysiaTime, err := utils.FormatCurrentMalaysiaTime(utils.FullDateTimeFormat)
+	if err != nil {
+		return err
+	}
+	message := fmt.Sprintf("Rail menu '%s' has been updated", req.Name)
 	// Create notification
-	go h.notificationService.CreateNotification(
-		adminFullName,
-		"ADMIN",
-		"UPDATE",
-		"Rail Menu Updated",
-		fmt.Sprintf("Rail menu '%s' has been updated", req.Name),
-		time.Now().Format("2006-01-02 15:04:05"),
-	)
+	go func() {
+		err := h.notificationService.CreateNotification(
+			adminFullName,
+			adminRole,
+			"Rail Menu",
+			"Update rail menu",
+			message,
+			malaysiaTime,
+		)
+		if err != nil {
+			log.Error("Failed to create notification for update rail menu: ", err.Error())
+		}
+	}()
+
+	return c.JSON(models.NewBaseSuccessResponse(response))
+}
+
+// DeleteRailMenu deletes a rail menu
+func (h *RailMenuHandler) DeleteRailMenu(c *fiber.Ctx) error {
+	var req dto.DeleteRailMenuRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "Invalid request body",
+		})
+	}
+
+	// Validate request
+	if err := validation.ValidateStruct(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Validation failed",
+			"details": err.Error(),
+		})
+	}
+
+	response, railMenu, err := h.railMenuService.DeleteRailMenu(&req)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": fmt.Sprintf("Failed to delete rail menu: %v", err),
+		})
+	}
+
+	adminFullName := c.Locals("fullName").(string)
+	adminRole := c.Locals("role").(string)
+
+	malaysiaTime, err := utils.FormatCurrentMalaysiaTime(utils.FullDateTimeFormat)
+	if err != nil {
+		return err
+	}
+	message := fmt.Sprintf("Rail menu '%s' has been deleted", railMenu.Name)
+	// Create notification
+	go func() {
+		err := h.notificationService.CreateNotification(
+			adminFullName,
+			adminRole,
+			"Rail Menu",
+			"Delete rail menu",
+			message,
+			malaysiaTime,
+		)
+		if err != nil {
+			log.Error("Failed to create notification for delete rail menu: ", err.Error())
+		}
+	}()
 
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
 // UpdateAllPlacements updates the placement order of all rail menus
 func (h *RailMenuHandler) UpdateAllPlacements(c *fiber.Ctx) error {
-	adminFullName, ok := c.Locals("fullName").(string)
-	if !ok {
-		adminFullName = "Unknown Admin"
-	}
-
 	var req dto.UpdatePlacementRequest
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -163,26 +224,34 @@ func (h *RailMenuHandler) UpdateAllPlacements(c *fiber.Ctx) error {
 		})
 	}
 
+	adminFullName := c.Locals("fullName").(string)
+	adminRole := c.Locals("role").(string)
+
+	malaysiaTime, err := utils.FormatCurrentMalaysiaTime(utils.FullDateTimeFormat)
+	if err != nil {
+		return err
+	}
+	message := fmt.Sprintf("Updated placements for %d rail menus", response.UpdatedCount)
 	// Create notification
-	go h.notificationService.CreateNotification(
-		adminFullName,
-		"ADMIN",
-		"UPDATE",
-		"Rail Menu Placements Updated",
-		fmt.Sprintf("Updated placements for %d rail menus", response.UpdatedCount),
-		time.Now().Format("2006-01-02 15:04:05"),
-	)
+	go func() {
+		err := h.notificationService.CreateNotification(
+			adminFullName,
+			adminRole,
+			"Rail Menu",
+			"Update rail menu placements",
+			message,
+			malaysiaTime,
+		)
+		if err != nil {
+			log.Error("Failed to create notification for update rail menu placements: ", err.Error())
+		}
+	}()
 
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
 // AssignTicketGroups assigns ticket groups to a rail menu
 func (h *RailMenuHandler) AssignTicketGroups(c *fiber.Ctx) error {
-	adminFullName, ok := c.Locals("fullName").(string)
-	if !ok {
-		adminFullName = "Unknown Admin"
-	}
-
 	var req dto.AssignTicketGroupRequest
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -205,26 +274,34 @@ func (h *RailMenuHandler) AssignTicketGroups(c *fiber.Ctx) error {
 		})
 	}
 
+	adminFullName := c.Locals("fullName").(string)
+	adminRole := c.Locals("role").(string)
+
+	malaysiaTime, err := utils.FormatCurrentMalaysiaTime(utils.FullDateTimeFormat)
+	if err != nil {
+		return err
+	}
+	message := fmt.Sprintf("Assigned %d ticket groups to rail menu", response.AssignedCount)
 	// Create notification
-	go h.notificationService.CreateNotification(
-		adminFullName,
-		"ADMIN",
-		"ASSIGN",
-		"Ticket Groups Assigned",
-		fmt.Sprintf("Assigned %d ticket groups to rail menu", response.AssignedCount),
-		time.Now().Format("2006-01-02 15:04:05"),
-	)
+	go func() {
+		err := h.notificationService.CreateNotification(
+			adminFullName,
+			adminRole,
+			"Rail Menu",
+			"Assign ticket groups to rail menu",
+			message,
+			malaysiaTime,
+		)
+		if err != nil {
+			log.Error("Failed to create notification for assign ticket groups to rail menu: ", err.Error())
+		}
+	}()
 
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
 // RemoveTicketGroups removes ticket groups from a rail menu
 func (h *RailMenuHandler) RemoveTicketGroups(c *fiber.Ctx) error {
-	adminFullName, ok := c.Locals("fullName").(string)
-	if !ok {
-		adminFullName = "Unknown Admin"
-	}
-
 	var req dto.RemoveTicketGroupRequest
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -247,15 +324,28 @@ func (h *RailMenuHandler) RemoveTicketGroups(c *fiber.Ctx) error {
 		})
 	}
 
+	adminFullName := c.Locals("fullName").(string)
+	adminRole := c.Locals("role").(string)
+
+	malaysiaTime, err := utils.FormatCurrentMalaysiaTime(utils.FullDateTimeFormat)
+	if err != nil {
+		return err
+	}
+	message := fmt.Sprintf("Removed %d ticket groups from rail menu", response.RemovedCount)
 	// Create notification
-	go h.notificationService.CreateNotification(
-		adminFullName,
-		"ADMIN",
-		"REMOVE",
-		"Ticket Groups Removed",
-		fmt.Sprintf("Removed %d ticket groups from rail menu", response.RemovedCount),
-		time.Now().Format("2006-01-02 15:04:05"),
-	)
+	go func() {
+		err := h.notificationService.CreateNotification(
+			adminFullName,
+			adminRole,
+			"Rail Menu",
+			"Remove ticket groups from rail menu",
+			message,
+			malaysiaTime,
+		)
+		if err != nil {
+			log.Error("Failed to create notification for remove ticket groups from rail menu: ", err.Error())
+		}
+	}()
 
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }

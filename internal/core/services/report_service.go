@@ -1355,6 +1355,11 @@ func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []
 		return nil, fmt.Errorf("REPORT_STORAGE_PATH environment variable not set")
 	}
 
+	// Create storage directory if it doesn't exist
+	if err := os.MkdirAll(storagePath, 0755); err != nil {
+		return nil, fmt.Errorf("failed to create storage directory: %v", err)
+	}
+
 	// Save file
 	filePath := filepath.Join(storagePath, filename)
 	if err := os.WriteFile(filePath, excelFile, 0644); err != nil {

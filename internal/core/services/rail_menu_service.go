@@ -248,6 +248,7 @@ func (s *RailMenuService) convertToRailMenuDTO(railMenu models.RailMenu) dto.Rai
 		Name:         railMenu.Name,
 		Placement:    railMenu.Placement,
 		StartDate:    railMenu.StartDate,
+		EndDate:      nullStringToPointer(railMenu.EndDate),
 		UpdatedDate:  railMenu.UpdatedDate,
 		IsActive:     railMenu.IsActive,
 		CreatedAt:    railMenu.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),

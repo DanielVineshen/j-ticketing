@@ -3,7 +3,9 @@ package dto
 
 // CreateRailMenuRequest represents the request structure for creating a rail menu
 type CreateRailMenuRequest struct {
-	Name      string  `json:"name" validate:"required,min=1,max=255"`
+	NameBm    string  `json:"nameBm" validate:"required,min=1,max=255"`
+	NameEn    string  `json:"nameEn" validate:"required,min=1,max=255"`
+	NameCn    string  `json:"nameCn" validate:"required,min=1,max=255"`
 	StartDate string  `json:"startDate" validate:"required"`
 	EndDate   *string `json:"endDate,omitempty"`
 	IsActive  *bool   `json:"isActive,omitempty"`
@@ -12,7 +14,9 @@ type CreateRailMenuRequest struct {
 // UpdateRailMenuRequest represents the request structure for updating a rail menu
 type UpdateRailMenuRequest struct {
 	RailMenuId uint    `json:"railMenuId" validate:"required"`
-	Name       string  `json:"name" validate:"required,min=1,max=255"`
+	NameBm     string  `json:"nameBm" validate:"required,min=1,max=255"`
+	NameEn     string  `json:"nameEn" validate:"required,min=1,max=255"`
+	NameCn     string  `json:"nameCn" validate:"required,min=1,max=255"`
 	StartDate  string  `json:"startDate" validate:"required"`
 	EndDate    *string `json:"endDate,omitempty"`
 	IsActive   *bool   `json:"isActive,omitempty"`

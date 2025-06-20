@@ -3,13 +3,15 @@ package handlers
 
 import (
 	"fmt"
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/log"
+
 	dto "j-ticketing/internal/core/dto/rail_menu"
 	services "j-ticketing/internal/core/services"
 	"j-ticketing/pkg/models"
 	"j-ticketing/pkg/utils"
 	"j-ticketing/pkg/validation"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/log"
 )
 
 // RailMenuHandler handles rail menu-related HTTP requests
@@ -81,7 +83,7 @@ func (h *RailMenuHandler) CreateRailMenu(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	message := fmt.Sprintf("Rail menu '%s' has been created", req.Name)
+	message := fmt.Sprintf("Rail menu '%s' has been created", req.NameEn)
 	// Create notification
 	go func() {
 		err := h.notificationService.CreateNotification(
@@ -131,7 +133,7 @@ func (h *RailMenuHandler) UpdateRailMenu(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	message := fmt.Sprintf("Rail menu '%s' has been updated", req.Name)
+	message := fmt.Sprintf("Rail menu '%s' has been updated", req.NameEn)
 	// Create notification
 	go func() {
 		err := h.notificationService.CreateNotification(
@@ -181,7 +183,7 @@ func (h *RailMenuHandler) DeleteRailMenu(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	message := fmt.Sprintf("Rail menu '%s' has been deleted", railMenu.Name)
+	message := fmt.Sprintf("Rail menu '%s' has been deleted", railMenu.NameEn)
 	// Create notification
 	go func() {
 		err := h.notificationService.CreateNotification(

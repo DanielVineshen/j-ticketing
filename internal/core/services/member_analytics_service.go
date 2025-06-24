@@ -381,14 +381,12 @@ func (s *MemberAnalyticsService) generateNationalityTrend(allMembers []models.Cu
 
 	// Calculate percentages and convert to slice
 	var nationalityTrend []dto.NationalityTrend
-	for _, memberData := range nationalityMembers {
+	for _, nationality := range nationalities {
+		memberData := nationalityMembers[nationality]
 		if totalMembers > 0 {
 			memberData.MembersPercentage = math.Round((float64(memberData.TotalMembers)/float64(totalMembers))*100*100) / 100
 		}
-		// Only include nationalities that have members
-		if memberData.TotalMembers > 0 {
-			nationalityTrend = append(nationalityTrend, *memberData)
-		}
+		nationalityTrend = append(nationalityTrend, *memberData)
 	}
 
 	return nationalityTrend

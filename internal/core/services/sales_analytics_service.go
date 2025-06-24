@@ -147,11 +147,11 @@ func (s *SalesAnalyticsService) GetTopSalesProduct(startDate, endDate string) (*
 	maxQuantity := 0
 
 	for _, trend := range topSaleProductTrend {
-		if trend.TotalQuantity > maxQuantity {
-			maxQuantity = trend.TotalQuantity
+		if trend.TotalOrders > maxQuantity {
+			maxQuantity = trend.TotalOrders
 			topSaleProduct = dto.TopSaleProduct{
 				TicketGroupName: trend.TicketGroupName,
-				SumTotalOrders:  trend.TotalQuantity,
+				SumTotalOrders:  trend.TotalOrders,
 			}
 		}
 	}
@@ -630,14 +630,13 @@ func (s *SalesAnalyticsService) generateNationalityTrend(successfulOrders []mode
 
 	// Calculate percentages and convert to slice
 	var nationalityTrend []dto.NationalityTrend
-	for _, salesData := range nationalitySales {
+	for _, nationality := range nationalities { // Use the same order as initialization
+		salesData := nationalitySales[nationality]
 		if totalOrders > 0 {
 			salesData.SalesPercentage = math.Round((float64(salesData.TotalOrders)/float64(totalOrders))*100*100) / 100
 		}
-		// Only include nationalities that have orders
-		if salesData.TotalOrders > 0 {
-			nationalityTrend = append(nationalityTrend, *salesData)
-		}
+		// Include all nationalities, even those with 0 orders
+		nationalityTrend = append(nationalityTrend, *salesData)
 	}
 
 	return nationalityTrend

@@ -87,6 +87,18 @@ func main() {
 		customerRepo,
 	)
 
+	tempoBaseURL := os.Getenv("TEMPO_BASE_URL")
+	if tempoBaseURL == "" {
+		tempoBaseURL = "https://monitor.castis.io/api/datasources/proxy/uid/ceq48aagucqo0d"
+	}
+	tempoUsername := os.Getenv("TEMPO_USERNAME")
+	tempoPassword := os.Getenv("TEMPO_PASSWORD")
+	visitorAnalyticsService := service.NewVisitorAnalyticsService(
+		tempoBaseURL,
+		tempoUsername,
+		tempoPassword,
+	)
+
 	// Initialize services
 	paymentService := service.NewPaymentService(
 		orderTicketGroupRepo,
@@ -127,6 +139,7 @@ func main() {
 		orderTicketGroupService,
 		memberAnalyticsService,
 		salesAnalyticsService,
+		visitorAnalyticsService,
 		excelService,
 		emailService,
 	)

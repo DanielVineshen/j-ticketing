@@ -1,3 +1,4 @@
+// File: j-ticketing/internal/core/dto/report/report_enum.go
 package report
 
 // DataOption represents a report data option with both value and display label
@@ -228,7 +229,8 @@ type OnlineVisitorsDataOption string
 const (
 	TotalUniqueVisitors          OnlineVisitorsDataOption = "total_unique_visitors"
 	PeakTimeAnalysis             OnlineVisitorsDataOption = "peak_time_analysis"
-	AverageSessionDurations      OnlineVisitorsDataOption = "average_session_durations"
+	PeakDayAnalysis              OnlineVisitorsDataOption = "peak_day_analysis"
+	AverageSessionDuration       OnlineVisitorsDataOption = "average_session_duration"
 	NewVsReturningOnlineVisitors OnlineVisitorsDataOption = "new_vs_returning_visitors"
 	VisitorsByDevice             OnlineVisitorsDataOption = "visitors_by_device"
 )
@@ -240,7 +242,9 @@ func (o OnlineVisitorsDataOption) GetLabel() string {
 		return "Total Unique Visitors"
 	case PeakTimeAnalysis:
 		return "Peak Time Analysis"
-	case AverageSessionDurations:
+	case PeakDayAnalysis:
+		return "Peak Day Analysis"
+	case AverageSessionDuration:
 		return "Average Session Duration"
 	case NewVsReturningOnlineVisitors:
 		return "New vs Returning Visitors"
@@ -256,7 +260,8 @@ func ValidOnlineVisitorsDataOptions() []string {
 	return []string{
 		string(TotalUniqueVisitors),
 		string(PeakTimeAnalysis),
-		string(AverageSessionDurations),
+		string(PeakDayAnalysis),
+		string(AverageSessionDuration),
 		string(NewVsReturningOnlineVisitors),
 		string(VisitorsByDevice),
 	}
@@ -267,7 +272,8 @@ func ValidOnlineVisitorsDataOptionsWithLabels() []DataOption {
 	options := []OnlineVisitorsDataOption{
 		TotalUniqueVisitors,
 		PeakTimeAnalysis,
-		AverageSessionDurations,
+		PeakDayAnalysis,
+		AverageSessionDuration,
 		NewVsReturningOnlineVisitors,
 		VisitorsByDevice,
 	}

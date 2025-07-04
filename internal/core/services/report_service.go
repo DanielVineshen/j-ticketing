@@ -23,6 +23,7 @@ type ReportService struct {
 	orderTicketGroupService *OrderTicketGroupService
 	memberAnalyticsService  *MemberAnalyticsService
 	salesAnalyticsService   *SalesAnalyticsService
+	visitorAnalyticsService *VisitorAnalyticsService
 	excelService            *ExcelService
 	emailService            email.EmailService
 }
@@ -34,6 +35,7 @@ func NewReportService(
 	orderTicketGroupService *OrderTicketGroupService,
 	memberAnalyticsService *MemberAnalyticsService,
 	salesAnalyticsService *SalesAnalyticsService,
+	visitorAnalyticsService *VisitorAnalyticsService,
 	excelService *ExcelService,
 	emailService email.EmailService,
 ) *ReportService {
@@ -43,15 +45,35 @@ func NewReportService(
 		orderTicketGroupService: orderTicketGroupService,
 		memberAnalyticsService:  memberAnalyticsService,
 		salesAnalyticsService:   salesAnalyticsService,
+		visitorAnalyticsService: visitorAnalyticsService,
 		excelService:            excelService,
 		emailService:            emailService,
 	}
+}
+
+func (s *ReportService) validateFrequencyForType(reportType, frequency string) error {
+	switch reportType {
+	case "online_visitors":
+		// Online visitors can only be one_time, daily, or weekly due to 7-day data retention
+		validFrequencies := []string{"one_time", "daily", "weekly"}
+		for _, validFreq := range validFrequencies {
+			if frequency == validFreq {
+				return nil
+			}
+		}
+		return fmt.Errorf("frequency '%s' is not allowed for online_visitors reports. Only one_time, daily, and weekly are supported due to 7-day data retention", frequency)
+	}
+	return nil // No restrictions for other types
 }
 
 // CreateReport creates a new report configuration
 func (s *ReportService) CreateReport(req *dto.CreateReportRequest) (*dto.ReportResponse, error) {
 	// Validate data options based on report type
 	if err := s.validateDataOptions(req.Type, req.DataOptions); err != nil {
+		return nil, err
+	}
+
+	if err := s.validateFrequencyForType(req.Type, req.Frequency); err != nil {
 		return nil, err
 	}
 
@@ -98,6 +120,8 @@ func (s *ReportService) PreviewReport(req *dto.GenerateReportRequest) (*dto.Exce
 		return s.generateMembersReport(report, dataOptions, req.StartDate, req.EndDate)
 	case "sales":
 		return s.generateSalesReport(report, dataOptions, req.StartDate, req.EndDate)
+	case "online_visitors":
+		return s.generateOnlineVisitorsReport(report, dataOptions, req.StartDate, req.EndDate)
 	default:
 		return nil, fmt.Errorf("unsupported report type: %s", report.Type)
 	}
@@ -114,6 +138,8 @@ func (s *ReportService) validateDataOptions(reportType string, dataOptions []str
 		validOptions = dto.ValidMembersDataOptions()
 	case "sales":
 		validOptions = dto.ValidSalesDataOptions()
+	case "online_visitors":
+		validOptions = dto.ValidOnlineVisitorsDataOptions()
 	default:
 		return fmt.Errorf("unsupported report type: %s", reportType)
 	}
@@ -156,8 +182,10 @@ func (s *ReportService) GenerateReport(req *dto.GenerateReportRequest) (*models.
 		reportData, err = s.generateOnsiteVisitorsReport(report, dataOptions, req.StartDate, req.EndDate)
 	case "members":
 		reportData, err = s.generateMembersReport(report, dataOptions, req.StartDate, req.EndDate)
-	case "sales": // Add this case
+	case "sales":
 		reportData, err = s.generateSalesReport(report, dataOptions, req.StartDate, req.EndDate)
+	case "online_visitors":
+		reportData, err = s.generateOnlineVisitorsReport(report, dataOptions, req.StartDate, req.EndDate)
 	default:
 		return nil, fmt.Errorf("unsupported report type: %s", report.Type)
 	}
@@ -1333,6 +1361,378 @@ func (s *ReportService) addVisitorsByNationalityData(reportData *dto.ExcelReport
 	reportData.Summary["nationalityBreakdown"] = fmt.Sprintf("Local: %d (%.1f%%), International: %d (%.1f%%)",
 		localVisitors, localPercentage,
 		internationalVisitors, internationalPercentage)
+
+	return nil
+}
+
+// generateOnlineVisitorsReport generates data for online visitors report
+func (s *ReportService) generateOnlineVisitorsReport(report *models.Report, dataOptions []string, startDate, endDate string) (*dto.ExcelReportData, error) {
+	reportData := &dto.ExcelReportData{
+		ReportTitle: report.Title,
+		StartDate:   startDate,
+		EndDate:     endDate,
+		DataSets:    []dto.ExcelDataSet{},
+		Summary:     make(map[string]interface{}),
+	}
+
+	for _, option := range dataOptions {
+		switch strings.TrimSpace(option) {
+		case string(dto.TotalUniqueVisitors):
+			if err := s.addTotalUniqueVisitorsData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case string(dto.PeakTimeAnalysis):
+			if err := s.addPeakTimeAnalysisData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case string(dto.AverageSessionDuration):
+			if err := s.addAverageSessionDurationData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case string(dto.NewVsReturningOnlineVisitors):
+			if err := s.addNewVsReturningOnlineVisitorsData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case string(dto.VisitorsByDevice):
+			if err := s.addVisitorsByDeviceData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case string(dto.PeakDayAnalysis):
+			if err := s.addPeakDayAnalysisData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	return reportData, nil
+}
+
+// Online Visitors Analytics Report Methods
+func (s *ReportService) addTotalUniqueVisitorsData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.visitorAnalyticsService.GetTotalUniqueVisitors(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	summaryData := []dto.OrderedKeyValue{
+		{Key: "Start Date", Value: startDate},
+		{Key: "End Date", Value: endDate},
+		{Key: "Total Unique Visitors", Value: data.SumTotalUniqueVisitors},
+	}
+
+	tableHeaders := []string{"Date", "Unique Visitors"}
+
+	// Daily data table
+	dailyTableData := make([]map[string]interface{}, 0, len(data.UniqueVisitorsTrend))
+	chartData := make([]map[string]interface{}, 0, len(data.UniqueVisitorsTrend))
+
+	for _, daily := range data.UniqueVisitorsTrend {
+		dailyTableData = append(dailyTableData, map[string]interface{}{
+			"Date":            daily.Date,
+			"Unique Visitors": daily.UniqueVisitors,
+		})
+
+		chartData = append(chartData, map[string]interface{}{
+			"Date":     daily.Date,
+			"Visitors": daily.UniqueVisitors,
+		})
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Total Unique Visitors Analysis",
+		Type:         "table",
+		SummaryData:  summaryData,
+		TableHeaders: tableHeaders,
+		TableData:    dailyTableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType:  "line",
+			XAxis:      "Date",
+			YAxis:      "Visitors",
+			Data:       chartData,
+			SeriesName: "Daily Unique Visitors",
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	reportData.Summary["totalUniqueVisitors"] = data.SumTotalUniqueVisitors
+
+	return nil
+}
+
+func (s *ReportService) addPeakTimeAnalysisData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.visitorAnalyticsService.GetPeakTimeAnalysis(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	summaryData := []dto.OrderedKeyValue{
+		{Key: "Start Date", Value: startDate},
+		{Key: "End Date", Value: endDate},
+		{Key: "Peak Time", Value: data.PeakTime},
+	}
+
+	tableHeaders := []string{"Time", "Total Visitors"}
+
+	// Hourly data table
+	tableData := make([]map[string]interface{}, 0, len(data.PeakTimeTrend))
+	chartData := make([]map[string]interface{}, 0, len(data.PeakTimeTrend))
+
+	for _, hourly := range data.PeakTimeTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Time":           hourly.Time,
+			"Total Visitors": hourly.TotalVisitors,
+		})
+
+		chartData = append(chartData, map[string]interface{}{
+			"Time":     hourly.Time,
+			"Visitors": hourly.TotalVisitors,
+		})
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Peak Time Analysis",
+		Type:         "table",
+		SummaryData:  summaryData,
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType:  "bar",
+			XAxis:      "Time",
+			YAxis:      "Visitors",
+			Data:       chartData,
+			SeriesName: "Hourly Visitors",
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	reportData.Summary["peakTime"] = data.PeakTime
+
+	return nil
+}
+
+func (s *ReportService) addPeakDayAnalysisData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.visitorAnalyticsService.GetPeakDayAnalysis(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	summaryData := []dto.OrderedKeyValue{
+		{Key: "Start Date", Value: startDate},
+		{Key: "End Date", Value: endDate},
+		{Key: "Peak Day", Value: data.PeakDay},
+	}
+
+	tableHeaders := []string{"Day of Week", "Total Visitors"}
+
+	// Daily data table
+	tableData := make([]map[string]interface{}, 0, len(data.PeakDayTrend))
+	chartData := make([]map[string]interface{}, 0, len(data.PeakDayTrend))
+
+	for _, daily := range data.PeakDayTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Day of Week":    daily.Time, // Using Time field which contains day names
+			"Total Visitors": daily.TotalVisitors,
+		})
+
+		chartData = append(chartData, map[string]interface{}{
+			"Day":      daily.Time,
+			"Visitors": daily.TotalVisitors,
+		})
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Peak Day Analysis",
+		Type:         "table",
+		SummaryData:  summaryData,
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType:  "bar",
+			XAxis:      "Day",
+			YAxis:      "Visitors",
+			Data:       chartData,
+			SeriesName: "Daily Visitors",
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	reportData.Summary["peakDay"] = data.PeakDay
+
+	return nil
+}
+
+func (s *ReportService) addAverageSessionDurationData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.visitorAnalyticsService.GetAverageSessionDuration(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	summaryData := []dto.OrderedKeyValue{
+		{Key: "Start Date", Value: startDate},
+		{Key: "End Date", Value: endDate},
+		{Key: "Overall Average Duration", Value: data.SumAverageDuration},
+	}
+
+	tableHeaders := []string{"Date", "Average Duration"}
+
+	// Daily data table
+	tableData := make([]map[string]interface{}, 0, len(data.AverageDurationTrend))
+	chartData := make([]map[string]interface{}, 0, len(data.AverageDurationTrend))
+
+	for _, daily := range data.AverageDurationTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Date":             daily.Date,
+			"Average Duration": daily.AverageDuration,
+		})
+
+		chartData = append(chartData, map[string]interface{}{
+			"Date":     daily.Date,
+			"Duration": daily.AverageDuration,
+		})
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Average Session Duration Analysis",
+		Type:         "table",
+		SummaryData:  summaryData,
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType:  "line",
+			XAxis:      "Date",
+			YAxis:      "Duration",
+			Data:       chartData,
+			SeriesName: "Daily Average Duration",
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	reportData.Summary["averageDuration"] = data.SumAverageDuration
+
+	return nil
+}
+
+func (s *ReportService) addNewVsReturningOnlineVisitorsData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.visitorAnalyticsService.GetNewVsReturningVisitors(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	summaryData := []dto.OrderedKeyValue{
+		{Key: "Start Date", Value: startDate},
+		{Key: "End Date", Value: endDate},
+	}
+
+	tableHeaders := []string{"Date", "New Visitors", "Returning Visitors", "Total Visitors"}
+
+	// Daily data table
+	tableData := make([]map[string]interface{}, 0, len(data.NewVsReturningTrend))
+	chartData := make([]map[string]interface{}, 0, len(data.NewVsReturningTrend))
+
+	for _, daily := range data.NewVsReturningTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Date":               daily.Date,
+			"New Visitors":       daily.NewVisitors,
+			"Returning Visitors": daily.ReturningVisitors,
+			"Total Visitors":     daily.TotalVisitors,
+		})
+
+		chartData = append(chartData, map[string]interface{}{
+			"Date":               daily.Date,
+			"New Visitors":       daily.NewVisitors,
+			"Returning Visitors": daily.ReturningVisitors,
+		})
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "New vs Returning Online Visitors",
+		Type:         "table",
+		SummaryData:  summaryData,
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType:  "line",
+			XAxis:      "Date",
+			YAxis:      "Visitors",
+			Data:       chartData,
+			SeriesName: "New vs Returning Visitors",
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+
+	return nil
+}
+
+func (s *ReportService) addVisitorsByDeviceData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.visitorAnalyticsService.GetVisitorsByDevice(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	tableHeaders := []string{"Device Type", "Total Visitors", "Percentage"}
+
+	// Convert to table data
+	tableData := make([]map[string]interface{}, 0, len(data.DeviceTrend))
+	chartData := make([]map[string]interface{}, 0)
+
+	for _, device := range data.DeviceTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Device Type":    device.Device,
+			"Total Visitors": device.TotalVisitors,
+			"Percentage":     fmt.Sprintf("%.2f%%", device.Percentage),
+		})
+
+		// Only include in chart if there are visitors
+		if device.TotalVisitors > 0 {
+			chartData = append(chartData, map[string]interface{}{
+				"Device":   device.Device,
+				"Visitors": device.TotalVisitors,
+			})
+		}
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Visitors by Device Type",
+		Type:         "table",
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType: "pie",
+			XAxis:     "Device",
+			YAxis:     "Visitors",
+			Data:      chartData,
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+
+	// Calculate summary breakdown
+	var desktopVisitors, mobileVisitors, tabletVisitors, unknownVisitors int
+	var desktopPercentage, mobilePercentage, tabletPercentage, unknownPercentage float64
+
+	for _, device := range data.DeviceTrend {
+		switch device.Device {
+		case "Desktop":
+			desktopVisitors = device.TotalVisitors
+			desktopPercentage = device.Percentage
+		case "Mobile":
+			mobileVisitors = device.TotalVisitors
+			mobilePercentage = device.Percentage
+		case "Tablet":
+			tabletVisitors = device.TotalVisitors
+			tabletPercentage = device.Percentage
+		case "Unknown":
+			unknownVisitors = device.TotalVisitors
+			unknownPercentage = device.Percentage
+		}
+	}
+
+	reportData.Summary["visitorsByDevice"] = fmt.Sprintf("Desktop: %d (%.1f%%), Mobile: %d (%.1f%%), Tablet: %d (%.1f%%), Unknown: %d (%.1f%%)",
+		desktopVisitors, desktopPercentage,
+		mobileVisitors, mobilePercentage,
+		tabletVisitors, tabletPercentage,
+		unknownVisitors, unknownPercentage)
 
 	return nil
 }

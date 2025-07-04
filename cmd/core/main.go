@@ -152,6 +152,19 @@ func main() {
 	memberAnalyticsService := service.NewMemberAnalyticsService(
 		customerRepo,
 	)
+	tempoBaseURL := os.Getenv("TEMPO_BASE_URL")
+	if tempoBaseURL == "" {
+		tempoBaseURL = "https://monitor.castis.io/api/datasources/proxy/uid/ceq48aagucqo0d"
+	}
+	tempoUsername := os.Getenv("TEMPO_USERNAME")
+	tempoPassword := os.Getenv("TEMPO_PASSWORD")
+
+	visitorAnalyticsService := service.NewVisitorAnalyticsService(
+		tempoBaseURL,
+		tempoUsername,
+		tempoPassword,
+	)
+
 	adminService := service.NewAdminServiceExtended(adminRepo, tokenRepo)
 	tagService := service.NewTagService(tagRepo)
 	bannerService := service.NewBannerService(bannerRepo)
@@ -161,12 +174,13 @@ func main() {
 	generalService := service.NewGeneralService(generalRepo)
 	orderTicketGroupService := service.NewOrderTicketGroupService(orderTicketGroupRepo, ticketGroupRepo)
 	excelService := service.NewExcelService()
-	reportService := service.NewReportService(reportRepo, reportAttachmentRepo, orderTicketGroupService, memberAnalyticsService, salesAnalyticsService, excelService, emailService)
+	reportService := service.NewReportService(reportRepo, reportAttachmentRepo, orderTicketGroupService, memberAnalyticsService, salesAnalyticsService, visitorAnalyticsService, excelService, emailService)
 	railMenuService := service.NewRailMenuService(railMenuRepo, railMenuTicketGroupRepo, ticketGroupRepo, tagRepo)
 
 	// Initialize handlers
 	memberAnalyticsHandler := handlers.NewMemberAnalyticsHandler(memberAnalyticsService)
 	salesAnalyticsHandler := handlers.NewSalesAnalyticsHandler(salesAnalyticsService)
+	visitorAnalyticsHandler := handlers.NewVisitorAnalyticsHandler(visitorAnalyticsService)
 	adminHandler := handlers.NewAdminHandler(adminService, *notificationService)
 	ticketGroupHandler := handlers.NewTicketGroupHandler(ticketGroupService, notificationService)
 	authHandler := handlers.NewAuthHandler(authService, emailService, *customerService, *notificationService)
@@ -202,6 +216,7 @@ func main() {
 	// Setup routes
 	routes.SetupMemberAnalyticsRoutes(app, memberAnalyticsHandler, jwtService)
 	routes.SetupSalesAnalyticsRoutes(app, salesAnalyticsHandler, jwtService)
+	routes.SetupVisitorAnalyticsRoutes(app, visitorAnalyticsHandler, jwtService)
 	routes.SetupAdminRoutes(app, adminHandler, jwtService)
 	routes.SetupTicketGroupRoutes(app, ticketGroupHandler, jwtService)
 	routes.SetupAuthRoutes(app, authHandler, jwtService)

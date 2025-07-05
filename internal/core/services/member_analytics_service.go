@@ -131,12 +131,12 @@ func (s *MemberAnalyticsService) GetMembersByAgeGroup(startDate, endDate string)
 		return nil, err
 	}
 
-	allMembers, err := s.getAllMembers()
+	membersInDateRange, err := s.getMembersInDateRange(startDate, endDate)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get all members: %w", err)
+		return nil, fmt.Errorf("failed to get members in date range: %w", err)
 	}
 
-	ageGroupTrend := s.generateAgeGroupTrend(allMembers)
+	ageGroupTrend := s.generateAgeGroupTrend(membersInDateRange)
 
 	return &dto.MembersByAgeGroupResponse{
 		MembersByAgeGroupTrend: ageGroupTrend,
@@ -148,12 +148,12 @@ func (s *MemberAnalyticsService) GetMembersByNationality(startDate, endDate stri
 		return nil, err
 	}
 
-	allMembers, err := s.getAllMembers()
+	membersInDateRange, err := s.getMembersInDateRange(startDate, endDate)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get all members: %w", err)
+		return nil, fmt.Errorf("failed to get members in date range: %w", err)
 	}
 
-	nationalityTrend := s.generateNationalityTrend(allMembers)
+	nationalityTrend := s.generateNationalityTrend(membersInDateRange)
 
 	return &dto.MembersByNationalityResponse{
 		MembersByNationalityTrend: nationalityTrend,

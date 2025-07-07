@@ -2,20 +2,24 @@ package jobs
 
 import (
 	"fmt"
+	service "j-ticketing/internal/core/services"
 	"j-ticketing/internal/db/repositories"
 	"log"
 )
 
 type PendingOrderService struct {
 	orderTicketGroupRepo *repositories.OrderTicketGroupRepository
+	customerService      service.CustomerService
 }
 
 // NewPendingOrderService creates a new PendingOrderService
 func NewPendingOrderService(
 	orderTicketGroupRepo *repositories.OrderTicketGroupRepository,
+	customerService service.CustomerService,
 ) *PendingOrderService {
 	return &PendingOrderService{
 		orderTicketGroupRepo: orderTicketGroupRepo,
+		customerService:      customerService,
 	}
 }
 
@@ -37,6 +41,8 @@ func (s *PendingOrderService) ProcessPendingOrders() (int, error) {
 			log.Printf("Error processing pending order %s: %v", order.OrderTicketGroupId, err)
 		} else {
 			processedCount++
+
+			err = s.customerService.CreateCustomerLog("purchase", "Purchase Failed", "Ticket package is automatically updated from 'pending' status to 'failed'", order.Customer)
 		}
 	}
 

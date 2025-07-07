@@ -161,9 +161,9 @@ func main() {
 		reportProcessingService,
 	)
 
-	initiateOrderService := jobs.NewInitiateOrderService(orderTicketGroupRepo)
+	initiateOrderService := jobs.NewInitiateOrderService(orderTicketGroupRepo, *customerService)
 
-	pendingOrderService := jobs.NewPendingOrderService(orderTicketGroupRepo)
+	pendingOrderService := jobs.NewPendingOrderService(orderTicketGroupRepo, *customerService)
 
 	// Start schedulers based on environment variables
 	if os.Getenv("DISABLE_TICKET_EMAIL_RETRY_SCHEDULER") != "true" {

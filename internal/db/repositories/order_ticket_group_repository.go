@@ -268,6 +268,7 @@ func (r *OrderTicketGroupRepository) FindAllInitiateOrders() ([]models.OrderTick
 	fifteenMinutesAgo := time.Now().UTC().Add(-15 * time.Minute)
 
 	result := r.db.
+		Preload("Customer").
 		Where("transaction_status = ?", "initiate").
 		Where("created_at < ?", fifteenMinutesAgo).
 		Find(&orderTicketGroups)
@@ -282,6 +283,7 @@ func (r *OrderTicketGroupRepository) FindAllPendingOrders() ([]models.OrderTicke
 	sixtyMinutesAgo := time.Now().UTC().Add(-60 * time.Minute)
 
 	result := r.db.
+		Preload("Customer").
 		Where("transaction_status = ?", "pending").
 		Where("transaction_date < ?", sixtyMinutesAgo).
 		Find(&orderTicketGroups)

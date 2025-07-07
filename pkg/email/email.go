@@ -3,12 +3,14 @@ package email
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"fmt"
 	"io"
 	"j-ticketing/internal/db/models"
 	logger "log/slog"
 	"math/rand"
+	"net"
 	"net/http"
 	"net/smtp"
 	"strconv"
@@ -33,6 +35,61 @@ type emailService struct {
 	useSSL       bool
 	useOAuth     bool
 	tokenManager *OAuth2TokenManager
+}
+
+// OrderInfo represents information about the overall order
+type OrderOverview struct {
+	TicketGroup  string
+	FullName     string
+	PurchaseDate string
+	EntryDate    string
+	Quantity     int
+	OrderNumber  string
+	Total        float64
+}
+
+// OrderInfo represents information about a single order item
+type OrderInfo struct {
+	Description string
+	Quantity    int
+	Price       float64
+	EntryDate   string
+}
+
+// TicketInfo represents information for a single ticket
+type TicketInfo struct {
+	Label   string
+	Content string
+}
+
+// Attachment represents an email attachment
+type Attachment struct {
+	Name    string
+	Content []byte
+	Type    string
+	CID     string
+}
+
+// createIPv4OnlyClient creates an HTTP client that only uses IPv4
+func createIPv4OnlyClient() *http.Client {
+	return &http.Client{
+		Timeout: 30 * time.Second,
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+				// Force IPv4 by using "tcp4" instead of "tcp"
+				d := net.Dialer{
+					Timeout:   30 * time.Second,
+					KeepAlive: 30 * time.Second,
+				}
+				return d.DialContext(ctx, "tcp4", addr)
+			},
+			ForceAttemptHTTP2:     true,
+			MaxIdleConns:          100,
+			IdleConnTimeout:       90 * time.Second,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ExpectContinueTimeout: 1 * time.Second,
+		},
+	}
 }
 
 // SendPasswordResetEmail sends a password reset email
@@ -73,31 +130,6 @@ func (s *emailService) SendPasswordResetEmail(to string, newPassword string) err
     `, newPassword, time.Now().Year())
 
 	return s.sendEmailWithRetry([]string{to}, subject, body)
-}
-
-// OrderInfo represents information about the overall order
-type OrderOverview struct {
-	TicketGroup  string
-	FullName     string
-	PurchaseDate string
-	EntryDate    string
-	Quantity     int
-	OrderNumber  string
-	Total        float64
-}
-
-// OrderInfo represents information about a single order item
-type OrderInfo struct {
-	Description string
-	Quantity    int
-	Price       float64
-	EntryDate   string
-}
-
-// TicketInfo represents information for a single ticket
-type TicketInfo struct {
-	Label   string
-	Content string
 }
 
 func (s *emailService) SendTicketsEmail(to string, orderOverview OrderOverview, orderItems []OrderInfo, tickets []TicketInfo, attachments []Attachment, language string) error {
@@ -283,14 +315,6 @@ func (s *emailService) SendEmailWithAttachments(to []string, subject, body strin
 
 	// Fallback to standard SMTP if OAuth is not configured
 	return s.sendEmailViaSmtpWithAttachments(to, subject, body, attachments)
-}
-
-// Attachment represents an email attachment
-type Attachment struct {
-	Name    string
-	Content []byte
-	Type    string
-	CID     string
 }
 
 // sendEmailViaSmtpWithAttachments sends an email with attachments using SMTP
@@ -489,9 +513,9 @@ func (s *emailService) sendEmailViaGmailAPIWithAttachments(to []string, subject,
 	req.Header.Add("Authorization", "Bearer "+accessToken)
 	req.Header.Add("Content-Type", "application/json")
 
-	// Send the request
-	logger.Info("Sending request to Gmail API")
-	client := &http.Client{}
+	// Send the request using IPv4-only client
+	logger.Info("Sending request to Gmail API using IPv4-only client")
+	client := createIPv4OnlyClient()
 	resp, err := client.Do(req)
 	if err != nil {
 		logger.Error("Failed to make API request",

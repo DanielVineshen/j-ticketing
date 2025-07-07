@@ -260,3 +260,31 @@ func (r *OrderTicketGroupRepository) Create(orderTicketGroup *models.OrderTicket
 func (r *OrderTicketGroupRepository) Update(orderTicketGroup *models.OrderTicketGroup) error {
 	return r.db.Save(orderTicketGroup).Error
 }
+
+func (r *OrderTicketGroupRepository) FindAllInitiateOrders() ([]models.OrderTicketGroup, error) {
+	var orderTicketGroups []models.OrderTicketGroup
+
+	// Calculate the time 15 minutes ago from now (in UTC)
+	fifteenMinutesAgo := time.Now().UTC().Add(-15 * time.Minute)
+
+	result := r.db.
+		Where("transaction_status = ?", "initiate").
+		Where("created_at < ?", fifteenMinutesAgo).
+		Find(&orderTicketGroups)
+
+	return orderTicketGroups, result.Error
+}
+
+func (r *OrderTicketGroupRepository) FindAllPendingOrders() ([]models.OrderTicketGroup, error) {
+	var orderTicketGroups []models.OrderTicketGroup
+
+	// Calculate the time 60 minutes ago from now (in UTC)
+	sixtyMinutesAgo := time.Now().UTC().Add(-60 * time.Minute)
+
+	result := r.db.
+		Where("transaction_status = ?", "pending").
+		Where("transaction_date < ?", sixtyMinutesAgo).
+		Find(&orderTicketGroups)
+
+	return orderTicketGroups, result.Error
+}

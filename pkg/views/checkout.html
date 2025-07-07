@@ -66,6 +66,11 @@
       color: #c0392b;
     }
 
+    .status-initiate {
+      background-color: #e8f4f8;
+      color: #2980b9;
+    }
+
     /* Loading spinner */
     .loading-container {
       display: flex;
@@ -136,6 +141,29 @@
       margin-bottom: 10px;
       color: #444;
     }
+
+    /* Auto-redirect styles */
+    .redirect-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 50px;
+      text-align: center;
+    }
+
+    .redirect-text {
+      font-size: 18px;
+      color: #333;
+      margin-bottom: 20px;
+    }
+
+    .redirect-counter {
+      font-size: 24px;
+      font-weight: bold;
+      color: #4a69bd;
+      margin-bottom: 20px;
+    }
   </style>
 </head>
 <body>
@@ -157,7 +185,7 @@
       <div class="detail-item">
         <span class="label">Status:</span>
         <span class="value">
-              <span id="order-status" class="status status-pending">Pending</span>
+              <span id="order-status" class="status status-pending">PENDING</span>
             </span>
       </div>
     </div>
@@ -190,10 +218,10 @@
         <span class="label">Email:</span>
         <span class="value" id="customer-email">-</span>
       </div>
-<!--      <div class="detail-item">-->
-<!--        <span class="label">Contact:</span>-->
-<!--        <span class="value" id="customer-contact">-</span>-->
-<!--      </div>-->
+      <!--      <div class="detail-item">-->
+      <!--        <span class="label">Contact:</span>-->
+      <!--        <span class="value" id="customer-contact">-</span>-->
+      <!--      </div>-->
     </div>
 
     <!-- Ticket Details Table -->
@@ -228,6 +256,13 @@
     <div class="loading-subtext">You will be redirected to the payment page shortly. Please do not refresh or close this page.</div>
   </div>
 
+  <!-- Redirect Container -->
+  <div id="redirect-container" class="redirect-container" style="display: none;">
+    <div class="spinner"></div>
+    <div class="redirect-text" id="redirect-text">Redirecting...</div>
+    <div class="redirect-counter" id="redirect-counter">3</div>
+  </div>
+
   <form id="payment-form" action="/payment/process" method="POST">
     <input type="hidden" id="token-input" name="token" value="" />
     <input type="hidden" id="orderNo-input" name="orderNo" value="" />
@@ -252,6 +287,9 @@
     // Elements
     const orderDetailsEl = document.getElementById("order-details");
     const loadingContainerEl = document.getElementById("loading-container");
+    const redirectContainerEl = document.getElementById("redirect-container");
+    const redirectTextEl = document.getElementById("redirect-text");
+    const redirectCounterEl = document.getElementById("redirect-counter");
     const orderIdEl = document.getElementById("order-id");
     const transactionIdEl = document.getElementById("transaction-id");
     const orderStatusEl = document.getElementById("order-status");
@@ -293,6 +331,26 @@
       });
     }
 
+    // Auto-redirect function with countdown
+    function autoRedirectWithCountdown(redirectUrl, message, countdownSeconds = 3) {
+      orderDetailsEl.style.display = "none";
+      loadingContainerEl.style.display = "none";
+      redirectContainerEl.style.display = "block";
+
+      redirectTextEl.textContent = message;
+      redirectCounterEl.textContent = countdownSeconds;
+
+      const countdownInterval = setInterval(function() {
+        countdownSeconds--;
+        redirectCounterEl.textContent = countdownSeconds;
+
+        if (countdownSeconds <= 0) {
+          clearInterval(countdownInterval);
+          window.location.href = redirectUrl;
+        }
+      }, 1000);
+    }
+
     // Generate token function
     async function generateToken() {
       try {
@@ -320,7 +378,7 @@
       }
     }
 
-// Load order details with better error logging
+    // Load order details with better error logging
     async function loadOrderDetails() {
       if (!orderID) {
         alert("Order ID is missing. Redirecting to home page.");
@@ -395,14 +453,17 @@
       transactionIdEl.textContent = order.orderProfile.transactionId || "-";
 
       // Order status
-      const status = order.orderProfile.transactionStatus || "PENDING";
+      const status = order.orderProfile.transactionStatus.toUpperCase() || "PENDING";
       orderStatusEl.textContent = status;
       orderStatusEl.className = "status";
 
-      if (status === "COMPLETED") {
+      // Handle status-based styling
+      if (status.toUpperCase() === "COMPLETED") {
         orderStatusEl.classList.add("status-completed");
-      } else if (status === "FAILED") {
+      } else if (status.toUpperCase() === "FAILED") {
         orderStatusEl.classList.add("status-failed");
+      } else if (status.toUpperCase() === "INITIATE") {
+        orderStatusEl.classList.add("status-initiate");
       } else {
         orderStatusEl.classList.add("status-pending");
       }
@@ -428,23 +489,6 @@
       // Ticket details table
       ticketTableBodyEl.innerHTML = "";
       let totalAmount = 0;
-
-      // Group tickets by type
-      // const ticketGroups = {};
-      // order.orderProfile.orderTicketInfo.forEach((ticket) => {
-      //   if (!ticketGroups[ticket.itemId]) {
-      //     ticketGroups[ticket.itemId] = {
-      //       name: ticket.itemDesc1,
-      //       price: ticket.unitPrice,
-      //       quantity: ticket.quantityBought,
-      //       total: ticket.quantityBought * ticket.unitPrice,
-      //     };
-      //   } else {
-      //     ticketGroups[ticket.itemId].quantity += 1;
-      //     ticketGroups[ticket.itemId].total += ticket.unitPrice;
-      //   }
-      //   totalAmount += ticket.quantityBought * ticket.unitPrice;
-      // });
 
       // Group tickets by type
       const ticketGroups = {};
@@ -496,19 +540,20 @@
       totalAmountEl.textContent = formatCurrency(totalAmount);
 
       // Update proceed button behavior
-        if (status === "COMPLETED") {
-        proceedButtonEl.textContent = "View E-Tickets";
-        proceedButtonEl.onclick = function () {
-          window.location.href = `/tickets.html?orderID=${order.orderProfile.orderTicketGroupId}`;
-        };
-      } else if (status === "FAILED") {
-        proceedButtonEl.textContent = "Try Again";
-        proceedButtonEl.onclick = function () {
-          window.location.reload();
-        };
-      } else {
+      if (status.toUpperCase() === "INITIATE") {
         proceedButtonEl.textContent = "Proceed to Payment";
         proceedButtonEl.onclick = initiatePayment;
+
+        // Auto-redirect to payment for 'initiate' status
+        setTimeout(() => {
+          initiatePayment();
+        }, 1000); // Give user 1 second to see the status before auto-redirecting
+      } else {
+        // For all other statuses, show 'Go back' button
+        proceedButtonEl.textContent = "Go back";
+        proceedButtonEl.onclick = function () {
+          window.history.back();
+        };
       }
     }
 
@@ -517,6 +562,7 @@
       // Show loading screen
       orderDetailsEl.style.display = "none";
       loadingContainerEl.style.display = "block";
+      redirectContainerEl.style.display = "none";
 
       try {
         // Check if we have the order data
@@ -536,6 +582,7 @@
         // Show order details again
         orderDetailsEl.style.display = "block";
         loadingContainerEl.style.display = "none";
+        redirectContainerEl.style.display = "none";
       }
     }
 

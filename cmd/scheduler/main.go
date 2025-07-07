@@ -161,6 +161,10 @@ func main() {
 		reportProcessingService,
 	)
 
+	initiateOrderService := jobs.NewInitiateOrderService(orderTicketGroupRepo)
+
+	pendingOrderService := jobs.NewPendingOrderService(orderTicketGroupRepo)
+
 	// Start schedulers based on environment variables
 	if os.Getenv("DISABLE_TICKET_EMAIL_RETRY_SCHEDULER") != "true" {
 		go runTicketEmailRetryScheduler(emailProcessingService)
@@ -172,6 +176,14 @@ func main() {
 
 	if os.Getenv("DISABLE_REPORT_EMAIL_RETRY_SCHEDULER") != "true" {
 		go runReportEmailRetryScheduler(reportEmailRetryService)
+	}
+
+	if os.Getenv("DISABLED_INITIATE_ORDER_CHECK_SCHEDULER") != "true" {
+		go runInitiateOrderCheckScheduler(initiateOrderService)
+	}
+
+	if os.Getenv("DISABLED_PENDING_ORDER_CHECK_SCHEDULER") != "true" {
+		go runPendingOrderCheckScheduler(pendingOrderService)
 	}
 
 	// Create Fiber app
@@ -233,25 +245,73 @@ func initLogger() *slog.Logger {
 	return slogger
 }
 
+func runInitiateOrderCheckScheduler(initiateOrderService *jobs.InitiateOrderService) {
+	log.Printf("INFO: Starting initiate order check scheduler")
+
+	for {
+		startTime := time.Now()
+		log.Printf("INFO: Running scheduled task: Processing initiate orders")
+
+		count, err := initiateOrderService.ProcessInitiateOrders()
+		if err != nil {
+			log.Printf("ERROR: Error processing initate orders: %v", err)
+		} else {
+			log.Printf("INFO: Initiate order processing complete (processed_count=%d)", count)
+		}
+
+		processingDuration := time.Since(startTime)
+		nextRunAt := time.Now().Add(15 * time.Minute)
+
+		log.Printf("INFO: Initiate order scheduler run complete, waiting 15 minutes until next run (processing_duration=%v, next_run_at=%v)",
+			processingDuration, nextRunAt.Format(time.RFC3339))
+
+		time.Sleep(15 * time.Minute)
+	}
+}
+
+func runPendingOrderCheckScheduler(pendingOrderService *jobs.PendingOrderService) {
+	log.Printf("INFO: Starting pending order check scheduler")
+
+	for {
+		startTime := time.Now()
+		log.Printf("INFO: Running scheduled task: Processing pending orders")
+
+		count, err := pendingOrderService.ProcessPendingOrders()
+		if err != nil {
+			log.Printf("ERROR: Error processing initate orders: %v", err)
+		} else {
+			log.Printf("INFO: Pending order processing complete (processed_count=%d)", count)
+		}
+
+		processingDuration := time.Since(startTime)
+		nextRunAt := time.Now().Add(60 * time.Minute)
+
+		log.Printf("INFO: Pending order scheduler run complete, waiting 15 minutes until next run (processing_duration=%v, next_run_at=%v)",
+			processingDuration, nextRunAt.Format(time.RFC3339))
+
+		time.Sleep(60 * time.Minute)
+	}
+}
+
 // runEmailScheduler runs the email processing scheduler
 func runTicketEmailRetryScheduler(emailService *jobs.EmailProcessingService) {
 	log.Printf("INFO: Starting ticket email retry processing scheduler")
 
 	for {
 		startTime := time.Now()
-		log.Printf("INFO: Running scheduled task: Processing orders")
+		log.Printf("INFO: Running scheduled task: Processing email orders")
 
 		count, err := emailService.ProcessPendingOrders()
 		if err != nil {
-			log.Printf("ERROR: Error processing orders: %v", err)
+			log.Printf("ERROR: Error processing failed email orders: %v", err)
 		} else {
-			log.Printf("INFO: Order processing complete (processed_count=%d)", count)
+			log.Printf("INFO: Order email retry processing  (processed_count=%d)", count)
 		}
 
 		processingDuration := time.Since(startTime)
 		nextRunAt := time.Now().Add(5 * time.Minute)
 
-		log.Printf("INFO: Email scheduler run complete, waiting 5 minutes until next run (processing_duration=%v, next_run_at=%v)",
+		log.Printf("INFO: Email order scheduler run complete, waiting 5 minutes until next run (processing_duration=%v, next_run_at=%v)",
 			processingDuration, nextRunAt.Format(time.RFC3339))
 
 		time.Sleep(5 * time.Minute)

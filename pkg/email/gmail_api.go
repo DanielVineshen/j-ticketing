@@ -2,14 +2,17 @@
 package email
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	logger "log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // SendDirectGmailEmail is a convenience function to send an email via Gmail API
@@ -51,7 +54,9 @@ func SendDirectGmailEmail(
 	req.Header.Add("Authorization", "Bearer "+accessToken)
 	req.Header.Add("Content-Type", "application/json")
 
-	client := &http.Client{}
+	// Use IPv4-only client
+	logger.Info("Sending request to Gmail API using IPv4-only client")
+	client := createIPv4OnlyHttpClient()
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("error making request: %w", err)
@@ -77,6 +82,28 @@ func SendDirectGmailEmail(
 	return nil
 }
 
+// createIPv4OnlyHttpClient creates an HTTP client that only uses IPv4 for standalone functions
+func createIPv4OnlyHttpClient() *http.Client {
+	return &http.Client{
+		Timeout: 30 * time.Second,
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+				// Force IPv4 by using "tcp4" instead of "tcp"
+				d := net.Dialer{
+					Timeout:   30 * time.Second,
+					KeepAlive: 30 * time.Second,
+				}
+				return d.DialContext(ctx, "tcp4", addr)
+			},
+			ForceAttemptHTTP2:     true,
+			MaxIdleConns:          100,
+			IdleConnTimeout:       90 * time.Second,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ExpectContinueTimeout: 1 * time.Second,
+		},
+	}
+}
+
 // getOAuth2Token gets a fresh access token using the refresh token
 func getOAuth2Token(clientID, clientSecret, refreshToken string) (string, error) {
 	logger.Info("Getting new access token from Google...")
@@ -94,7 +121,9 @@ func getOAuth2Token(clientID, clientSecret, refreshToken string) (string, error)
 
 	req.Header.Add("Content-Type", "application/x-www-form-urlencoded")
 
-	client := &http.Client{}
+	// Use IPv4-only client for token requests
+	logger.Info("Requesting OAuth2 token using IPv4-only client")
+	client := createIPv4OnlyHttpClient()
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("error making request: %w", err)

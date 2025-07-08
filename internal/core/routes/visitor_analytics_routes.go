@@ -12,7 +12,7 @@ import (
 func SetupVisitorAnalyticsRoutes(app *fiber.App, visitorAnalyticsHandler *handlers.VisitorAnalyticsHandler, jwtService jwt.JWTService) {
 	analytics := app.Group("/api/analytics")
 
-	analytics.Get("/newVsReturningVisitors",
+	analytics.Get("/newVsReturningOnlineVisitors",
 		middleware.Protected(jwtService),
 		middleware.HasAnyRole("ADMIN", "MEMBER", "SYSADMIN"),
 		visitorAnalyticsHandler.GetNewVsReturningVisitors)

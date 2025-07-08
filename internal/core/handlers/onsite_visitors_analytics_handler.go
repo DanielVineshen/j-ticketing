@@ -52,7 +52,7 @@ func (o *OnsiteVisitorsAnalyticsHandler) GetTotalOnsiteVisitors(c *fiber.Ctx) er
 	return c.JSON(models.NewBaseSuccessResponse(response))
 }
 
-func (o *OnsiteVisitorsAnalyticsHandler) GetNewVsReturningVisitors(c *fiber.Ctx) error {
+func (o *OnsiteVisitorsAnalyticsHandler) GetNewVsReturningOnsiteVisitors(c *fiber.Ctx) error {
 	startDate := c.Query("startDate")
 	endDate := c.Query("endDate")
 
@@ -70,7 +70,7 @@ func (o *OnsiteVisitorsAnalyticsHandler) GetNewVsReturningVisitors(c *fiber.Ctx)
 		})
 	}
 
-	response, err := o.orderTicketGroupService.GetNewVsReturningVisitors(startDate, endDate)
+	response, err := o.orderTicketGroupService.GetNewVsReturningOnsiteVisitors(startDate, endDate)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": fmt.Sprintf("Failed to fetch records: %v", err),

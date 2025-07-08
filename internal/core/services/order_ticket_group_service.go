@@ -151,7 +151,7 @@ type NewVsReturningDailyData struct {
 	Total          int    `json:"total"`
 }
 
-func (o *OrderTicketGroupService) GetNewVsReturningVisitors(startDate, endDate string) (*NewVsReturningDateRangeResponse, error) {
+func (o *OrderTicketGroupService) GetNewVsReturningOnsiteVisitors(startDate, endDate string) (*NewVsReturningDateRangeResponse, error) {
 	// Parse dates
 	start, err := time.Parse(utils.DateOnlyFormat, startDate)
 	if err != nil {

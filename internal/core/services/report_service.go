@@ -1102,7 +1102,7 @@ func (s *ReportService) addTotalOnsiteVisitorsData(reportData *dto.ExcelReportDa
 }
 
 func (s *ReportService) addNewVsReturningVisitorsData(reportData *dto.ExcelReportData, startDate, endDate string) error {
-	data, err := s.orderTicketGroupService.GetNewVsReturningVisitors(startDate, endDate)
+	data, err := s.orderTicketGroupService.GetNewVsReturningOnsiteVisitors(startDate, endDate)
 	if err != nil {
 		return err
 	}

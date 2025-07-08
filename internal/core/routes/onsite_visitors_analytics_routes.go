@@ -14,7 +14,7 @@ func SetupOnsiteVisitorsAnalyticsRoutes(app *fiber.App, onsiteVisitorAnalyticsHa
 	onsiteVisitorAnalytics := app.Group("/api/analytics")
 
 	onsiteVisitorAnalytics.Get("/totalOnsiteVisitors", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), onsiteVisitorAnalyticsHandler.GetTotalOnsiteVisitors)
-	onsiteVisitorAnalytics.Get("/newVsReturningVisitors", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), onsiteVisitorAnalyticsHandler.GetNewVsReturningVisitors)
+	onsiteVisitorAnalytics.Get("/newVsReturningOnsiteVisitors", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), onsiteVisitorAnalyticsHandler.GetNewVsReturningOnsiteVisitors)
 	onsiteVisitorAnalytics.Get("/averagePeakDayAnalysis", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), onsiteVisitorAnalyticsHandler.GetAveragePeakDayAnalysis)
 	onsiteVisitorAnalytics.Get("/visitorsByAttraction", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), onsiteVisitorAnalyticsHandler.GetVisitorsByAttraction)
 	onsiteVisitorAnalytics.Get("/visitorsByAgeGroup", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), onsiteVisitorAnalyticsHandler.GetVisitorsByAgeGroup)

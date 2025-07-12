@@ -264,8 +264,8 @@ func (r *OrderTicketGroupRepository) Update(orderTicketGroup *models.OrderTicket
 func (r *OrderTicketGroupRepository) FindAllInitiateOrders() ([]models.OrderTicketGroup, error) {
 	var orderTicketGroups []models.OrderTicketGroup
 
-	// Calculate the time 15 minutes ago from now (in UTC)
-	fifteenMinutesAgo := time.Now().UTC().Add(-15 * time.Minute)
+	// Calculate the time 60 minutes ago from now (in UTC)
+	fifteenMinutesAgo := time.Now().UTC().Add(-60 * time.Minute)
 
 	result := r.db.
 		Preload("Customer").
@@ -279,8 +279,8 @@ func (r *OrderTicketGroupRepository) FindAllInitiateOrders() ([]models.OrderTick
 func (r *OrderTicketGroupRepository) FindAllPendingOrders() ([]models.OrderTicketGroup, error) {
 	var orderTicketGroups []models.OrderTicketGroup
 
-	// Calculate the time 60 minutes ago from now (in UTC)
-	sixtyMinutesAgo := time.Now().UTC().Add(-60 * time.Minute)
+	// Calculate the time 120 minutes ago from now (in UTC)
+	sixtyMinutesAgo := time.Now().UTC().Add(-120 * time.Minute)
 
 	result := r.db.
 		Preload("Customer").

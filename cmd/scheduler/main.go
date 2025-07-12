@@ -260,12 +260,12 @@ func runInitiateOrderCheckScheduler(initiateOrderService *jobs.InitiateOrderServ
 		}
 
 		processingDuration := time.Since(startTime)
-		nextRunAt := time.Now().Add(15 * time.Minute)
+		nextRunAt := time.Now().Add(60 * time.Minute)
 
-		log.Printf("INFO: Initiate order scheduler run complete, waiting 15 minutes until next run (processing_duration=%v, next_run_at=%v)",
+		log.Printf("INFO: Initiate order scheduler run complete, waiting 60 minutes until next run (processing_duration=%v, next_run_at=%v)",
 			processingDuration, nextRunAt.Format(time.RFC3339))
 
-		time.Sleep(15 * time.Minute)
+		time.Sleep(60 * time.Minute)
 	}
 }
 
@@ -284,12 +284,12 @@ func runPendingOrderCheckScheduler(pendingOrderService *jobs.PendingOrderService
 		}
 
 		processingDuration := time.Since(startTime)
-		nextRunAt := time.Now().Add(60 * time.Minute)
+		nextRunAt := time.Now().Add(120 * time.Minute)
 
-		log.Printf("INFO: Pending order scheduler run complete, waiting 15 minutes until next run (processing_duration=%v, next_run_at=%v)",
+		log.Printf("INFO: Pending order scheduler run complete, waiting 120 minutes until next run (processing_duration=%v, next_run_at=%v)",
 			processingDuration, nextRunAt.Format(time.RFC3339))
 
-		time.Sleep(60 * time.Minute)
+		time.Sleep(120 * time.Minute)
 	}
 }
 

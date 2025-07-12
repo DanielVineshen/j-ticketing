@@ -101,7 +101,21 @@ func (r *OrderTicketGroupRepository) FindByDateRange(orderNo string, startDate, 
 	if startDate != "" && endDate != "" {
 		startDateTime := startDate + " 00:00:00"
 		endDateTime := endDate + " 23:59:59"
-		query = query.Where("transaction_date >= ? AND transaction_date <= ?", startDateTime, endDateTime)
+
+		// Default to original string values
+		startUTC := startDateTime
+		endUTC := endDateTime
+
+		// Try to parse and subtract 8 hours, fallback to original if error
+		if start, err := time.Parse("2006-01-02 15:04:05", startDateTime); err == nil {
+			startUTC = start.Add(-8 * time.Hour).Format("2006-01-02 15:04:05")
+		}
+
+		if end, err := time.Parse("2006-01-02 15:04:05", endDateTime); err == nil {
+			endUTC = end.Add(-8 * time.Hour).Format("2006-01-02 15:04:05")
+		}
+
+		query = query.Where("(transaction_date >= ? AND transaction_date <= ?) OR (transaction_date = '' AND created_at >= ? AND created_at <= ?)", startDateTime, endDateTime, startUTC, endUTC)
 	}
 
 	// Execute query with preloads

@@ -2,14 +2,11 @@
 package routes
 
 import (
-	"crypto/aes"
-	"crypto/cipher"
 	"crypto/rand"
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"github.com/gofiber/fiber/v2"
 	"io"
 	"j-ticketing/internal/core/handlers"
@@ -26,87 +23,14 @@ func SetupPaymentRoutes(app *fiber.App, paymentHandler *handlers.PaymentHandler,
 	paymentGroup := app.Group("/payment")
 
 	paymentGroup.Get("/decrypt", func(c *fiber.Ctx) error {
-		generalModel, _ := generalRepo.FindFirst()
-
-		// Original combined payload (IV:ciphertext)
-		payload := c.Query("payload")
-
-		// Split the payload into IV and ciphertext components
-		parts := strings.SplitN(payload, ":", 2)
-		if len(parts) != 2 {
-			fmt.Println("Invalid payload format, expected IV:ciphertext")
-			return fmt.Errorf("invalid payload format: expected IV:ciphertext format")
-		}
-
-		// Clean up the components
-		ivBase64 := strings.ReplaceAll(parts[0], "\\/", "/")
-		ivBase64 = strings.ReplaceAll(ivBase64, " ", "+")
-
-		cipherText := strings.ReplaceAll(parts[1], " ", "+")
-		cipherText = strings.ReplaceAll(cipherText, "\\/", "/")
-
-		// Use the raw key directly from the PHP example
-		hexKey := generalModel.JpApiKey
-
-		// Take the first 32 characters of the key
-		// This is what worked in our previous test
-		key := []byte(hexKey[:32])
-
-		// Decode IV from base64
-		iv, err := base64.StdEncoding.DecodeString(ivBase64)
+		transactionData, err := paymentHandler.DecipherPayload(c)
 		if err != nil {
-			fmt.Println("Error decoding IV:", err)
 			return err
 		}
-
-		// Decode ciphertext from base64
-		cipherData, err := base64.StdEncoding.DecodeString(cipherText)
-		if err != nil {
-			fmt.Println("Error decoding ciphertext:", err)
-			return err
-		}
-
-		// Print diagnostic information
-		fmt.Println("IV length:", len(iv), "bytes")
-		fmt.Println("Key length:", len(key), "bytes")
-		fmt.Println("Ciphertext length:", len(cipherData), "bytes")
-
-		// Create a new AES cipher block
-		block, err := aes.NewCipher(key)
-		if err != nil {
-			fmt.Println("Error creating cipher:", err)
-			return err
-		}
-
-		// Create decrypter in CBC mode
-		mode := cipher.NewCBCDecrypter(block, iv)
-
-		// Create a buffer for decryption
-		plaintext := make([]byte, len(cipherData))
-
-		// Decrypt
-		mode.CryptBlocks(plaintext, cipherData)
-
-		// Apply PKCS7 padding removal
-		paddingLen := int(plaintext[len(plaintext)-1])
-		if paddingLen > 0 && paddingLen <= aes.BlockSize {
-			plaintext = plaintext[:len(plaintext)-paddingLen]
-		}
-
-		// Convert to string and print
-		result := string(plaintext)
-		fmt.Println("\nDecrypted result:")
-		fmt.Println(result)
-
-		// Try to decode as JSON
-		var jsonData interface{}
-		jsonErr := json.Unmarshal([]byte(result), &jsonData)
 
 		return c.JSON(fiber.Map{
-			"success":     true,
-			"data":        result,
-			"json":        jsonData,
-			"isValidJson": jsonErr == nil,
+			"success": transactionData.OrderNo != "",
+			"data":    transactionData,
 		})
 	})
 

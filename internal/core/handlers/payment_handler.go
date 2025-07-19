@@ -58,7 +58,7 @@ func NewPaymentHandler(paymentService *services.PaymentService,
 }
 
 func (h *PaymentHandler) PaymentReturn(c *fiber.Ctx) error {
-	transactionData, err := h.decipherPayload(c)
+	transactionData, err := h.DecipherPayload(c)
 	if err != nil {
 		return err
 	}
@@ -421,7 +421,7 @@ func (h *PaymentHandler) PaymentRedirect(c *fiber.Ctx) error {
 
 	log.Printf("============ END PAYMENT REDIRECT LOG ============")
 
-	transactionData, err := h.decipherPayload(c)
+	transactionData, err := h.DecipherPayload(c)
 	if err != nil {
 		return err
 	}
@@ -637,15 +637,43 @@ func (h *PaymentHandler) PaymentRedirect(c *fiber.Ctx) error {
 	})
 }
 
-func (h *PaymentHandler) decipherPayload(c *fiber.Ctx) (payment.TransactionResponse, error) {
+func cleanPayload(rawPayload string) string {
+	payload := rawPayload
+
+	// Handle Percent Encoding first (URL decoding)
+	if strings.Contains(payload, "%") {
+		if decoded, err := url.QueryUnescape(payload); err == nil {
+			payload = decoded
+		}
+	}
+
+	// Handle Hexadecimal Escapes
+	payload = strings.ReplaceAll(payload, "\\x22", "\"") // hex quotes
+	payload = strings.ReplaceAll(payload, "\\x5C/", "/") // hex backslash+slash
+	payload = strings.ReplaceAll(payload, "\\x5C", "\\") // hex backslash (for double escapes)
+
+	// Handle double backslash sequences (from mixed encoding)
+	payload = strings.ReplaceAll(payload, "\\\\/", "/") // double backslash+slash
+
+	// Remove surrounding quotes
+	payload = strings.Trim(payload, "\"")
+
+	// Final cleanup of any remaining escaped slashes
+	payload = strings.ReplaceAll(payload, "\\/", "/")
+
+	return payload
+}
+
+func (h *PaymentHandler) DecipherPayload(c *fiber.Ctx) (payment.TransactionResponse, error) {
 	generalModel, _ := h.generalRepo.FindFirst()
 
 	// Get query parameters
 	queryParams := c.Queries()
 	logger.Info("queryParams from decipherPayload: %v", queryParams)
 
-	// Get the payload and remove surrounding quotes first
-	payload := strings.Trim(c.Query("payload"), "\"")
+	// Clean the payload
+	rawPayload := c.Query("payload")
+	payload := cleanPayload(rawPayload)
 
 	// Split the payload into IV and ciphertext components
 	parts := strings.SplitN(payload, ":", 2)

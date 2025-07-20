@@ -13,6 +13,7 @@ import (
 	"j-ticketing/internal/db/repositories"
 	"j-ticketing/pkg/config"
 	"j-ticketing/pkg/email"
+	"j-ticketing/pkg/models"
 	"j-ticketing/pkg/utils"
 	"log"
 	logger "log/slog"
@@ -60,19 +61,27 @@ func NewPaymentHandler(paymentService *services.PaymentService,
 func (h *PaymentHandler) PaymentReturn(c *fiber.Ctx) error {
 	transactionData, err := h.DecipherPayload(c)
 	if err != nil {
-		return err
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			"Error decipher payload: "+err.Error(), nil,
+		))
 	}
 
 	// Find the order first
 	order, err := h.paymentService.FindByOrderNo(transactionData.OrderNo)
 	if err != nil {
-		log.Printf("Error finding order %s: %v", transactionData.OrderNo, err)
-		return err
+		errorMsg := fmt.Sprintf("Error finding order %s: %v", transactionData.OrderNo, err)
+		log.Printf(errorMsg)
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			errorMsg, nil,
+		))
 	}
 
 	if order == nil {
-		log.Printf("Order not found: %s", transactionData.OrderNo)
-		return fmt.Errorf("order not found: %s", transactionData.OrderNo)
+		errorMsg := fmt.Sprintf("Order not found: %s", transactionData.OrderNo)
+		log.Printf(errorMsg)
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			errorMsg, nil,
+		))
 	}
 
 	cust := order.Customer
@@ -423,7 +432,9 @@ func (h *PaymentHandler) PaymentRedirect(c *fiber.Ctx) error {
 
 	transactionData, err := h.DecipherPayload(c)
 	if err != nil {
-		return err
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			"Error decipher payload: "+err.Error(), nil,
+		))
 	}
 
 	logger.Info("With transaction data: %v", transactionData)
@@ -431,13 +442,19 @@ func (h *PaymentHandler) PaymentRedirect(c *fiber.Ctx) error {
 	// Find the order first
 	order, err := h.paymentService.FindByOrderNo(transactionData.OrderNo)
 	if err != nil {
-		log.Printf("Error finding order %s: %v", transactionData.OrderNo, err)
-		return err
+		errorMsg := fmt.Sprintf("Error finding order %s: %v", transactionData.OrderNo, err)
+		log.Printf(errorMsg)
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			errorMsg, nil,
+		))
 	}
 
 	if order == nil {
-		log.Printf("Order not found: %s", transactionData.OrderNo)
-		return fmt.Errorf("order not found: %s", transactionData.OrderNo)
+		errorMsg := fmt.Sprintf("Order not found: %s", transactionData.OrderNo)
+		log.Printf(errorMsg)
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			errorMsg, nil,
+		))
 	}
 
 	cust := order.Customer

@@ -12,6 +12,7 @@ import (
 	"j-ticketing/internal/core/handlers"
 	"j-ticketing/internal/db/repositories"
 	"j-ticketing/pkg/config"
+	"j-ticketing/pkg/models"
 	"log"
 	"net/http"
 	"net/url"
@@ -25,7 +26,9 @@ func SetupPaymentRoutes(app *fiber.App, paymentHandler *handlers.PaymentHandler,
 	paymentGroup.Get("/decrypt", func(c *fiber.Ctx) error {
 		transactionData, err := paymentHandler.DecipherPayload(c)
 		if err != nil {
-			return err
+			return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+				"Error decipher payload: "+err.Error(), nil,
+			))
 		}
 
 		return c.JSON(fiber.Map{

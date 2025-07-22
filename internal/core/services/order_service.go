@@ -730,10 +730,11 @@ func (s *OrderService) getBankNameByCode(bankCode, mode string) (string, error) 
 
 	// Get the API key from config
 	apiKey := generalModel.JpApiKey
+	agToken := generalModel.JpAgToken
 
 	// Create form data for x-www-form-urlencoded request
 	formData := url.Values{}
-	formData.Set("jp_ag_token", "ZOO")
+	formData.Set("jp_ag_token", agToken)
 	formData.Set("method", "getBankList")
 	if mode == "individual" {
 		formData.Set("mode", "01")

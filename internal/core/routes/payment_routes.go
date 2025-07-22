@@ -209,10 +209,11 @@ func SetupPaymentRoutes(app *fiber.App, paymentHandler *handlers.PaymentHandler,
 
 		// Get the API key from config
 		apiKey := generalModel.JpApiKey
+		agToken := generalModel.JpAgToken
 
 		// Create form data for x-www-form-urlencoded request
 		formData := url.Values{}
-		formData.Set("jp_ag_token", "ZOO")
+		formData.Set("jp_ag_token", agToken)
 		formData.Set("method", "getRedirectUrl")
 		formData.Set("jp_gateway", "2")
 
@@ -313,10 +314,11 @@ func SetupPaymentRoutes(app *fiber.App, paymentHandler *handlers.PaymentHandler,
 
 		// Get the API key from config
 		apiKey := generalModel.JpApiKey
+		agToken := generalModel.JpAgToken
 
 		// Create form data for x-www-form-urlencoded request
 		formData := url.Values{}
-		formData.Set("jp_ag_token", "ZOO")
+		formData.Set("jp_ag_token", agToken)
 		formData.Set("method", "getBankList")
 		formData.Set("mode", mode)
 

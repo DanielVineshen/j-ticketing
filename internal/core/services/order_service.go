@@ -14,6 +14,7 @@ import (
 	"j-ticketing/internal/db/repositories"
 	"j-ticketing/pkg/utils"
 	"log"
+	"math/big"
 	mathrand "math/rand"
 	"net/http"
 	"net/url"
@@ -842,23 +843,60 @@ func (s *OrderService) CreateOrderTicketLog(logType string, title string, messag
 
 // Utility functions for generating IDs and tokens
 
+//func generateOrderNumber() string {
+//	// Generate 8 bytes of random data
+//	bytes := make([]byte, 8)
+//	_, err := rand.Read(bytes)
+//	if err != nil {
+//		// Fallback to timestamp if crypto/rand fails
+//		return fmt.Sprintf("ORD-%d-%04d",
+//			time.Now().UnixNano(),
+//			time.Now().UnixNano()%10000)
+//	}
+//
+//	// Convert to hex and take first 12 characters
+//	hex := fmt.Sprintf("%x", bytes)[:12]
+//
+//	// Format: ORD-YYYYMMDD-HEXSTRING
+//	dateStr := time.Now().Format("20060102")
+//	return fmt.Sprintf("ORD-%s-%s", dateStr, hex)
+//}
+
+//func generateOrderNumber() string {
+//	// Generate 4 bytes of random data (since we only need 8 hex characters)
+//	bytes := make([]byte, 4)
+//	_, err := rand.Read(bytes)
+//	if err != nil {
+//		// Fallback to timestamp if crypto/rand fails
+//		return fmt.Sprintf("ORD%d%04d",
+//			time.Now().Format("20060102"),
+//			time.Now().UnixNano()%100000000) // 8 digits
+//	}
+//
+//	// Convert to hex and take first 8 characters
+//	hex := fmt.Sprintf("%x", bytes)[:8]
+//
+//	// Format: ORDYYYYMMDDHEXSTRING (no dashes)
+//	dateStr := time.Now().Format("20060102")
+//	return fmt.Sprintf("ORD%s%s", dateStr, hex)
+//}
+
 func generateOrderNumber() string {
-	// Generate 8 bytes of random data
-	bytes := make([]byte, 8)
-	_, err := rand.Read(bytes)
+	// Generate a random number between 1 and 999999999 using crypto/rand
+	maxInt := big.NewInt(999999999)
+	randomBig, err := rand.Int(rand.Reader, maxInt)
 	if err != nil {
 		// Fallback to timestamp if crypto/rand fails
-		return fmt.Sprintf("ORD-%d-%04d",
-			time.Now().UnixNano(),
-			time.Now().UnixNano()%10000)
+		return fmt.Sprintf("%sTB%09d",
+			time.Now().Format("20060102"),
+			time.Now().UnixNano()%1000000000)
 	}
 
-	// Convert to hex and take first 12 characters
-	hex := fmt.Sprintf("%x", bytes)[:12]
+	randomNum := randomBig.Int64() + 1
 
-	// Format: ORD-YYYYMMDD-HEXSTRING
+	// Format: YYYYMMDDTB000000001
 	dateStr := time.Now().Format("20060102")
-	return fmt.Sprintf("ORD-%s-%s", dateStr, hex)
+	return fmt.Sprintf("%sTB%09d", dateStr, randomNum)
 }
 
 //func generateOrderNumber() string {

@@ -2,12 +2,9 @@
 package routes
 
 import (
-	"crypto/rand"
 	"crypto/sha512"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"github.com/gofiber/fiber/v2"
 	"io"
 	"j-ticketing/internal/core/handlers"
 	"j-ticketing/internal/db/repositories"
@@ -18,6 +15,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/gofiber/fiber/v2"
 )
 
 func SetupPaymentRoutes(app *fiber.App, paymentHandler *handlers.PaymentHandler, generalRepo *repositories.GeneralRepository, cfg *config.Config) {
@@ -47,12 +46,6 @@ func SetupPaymentRoutes(app *fiber.App, paymentHandler *handlers.PaymentHandler,
 	paymentGroup.Post("/process", func(c *fiber.Ctx) error {
 		generalModel, _ := generalRepo.FindFirst()
 
-		randomStr, err := GenerateRandom16()
-		if err != nil {
-			// handle error
-		}
-		log.Printf("orderNo: %s", randomStr)
-
 		token := c.FormValue("token")
 		orderNo := c.FormValue("orderNo")
 		billId := c.FormValue("billId")
@@ -67,6 +60,8 @@ func SetupPaymentRoutes(app *fiber.App, paymentHandler *handlers.PaymentHandler,
 		agToken := generalModel.JpAgToken
 		method := "getRedirectUrl"
 		redirectUrl := cfg.Server.BackendBaseUrl + "/payment/return"
+
+		log.Printf("Processing order no: %s", orderNo)
 
 		// Calculate the jp_checksum as described
 		// Concatenate the values in the required order: buyerName + agToken + orderNo + totalAmount
@@ -401,21 +396,4 @@ func SetupPaymentRoutes(app *fiber.App, paymentHandler *handlers.PaymentHandler,
 			"message": "Failed to retrieve bank list",
 		})
 	})
-}
-
-// GenerateRandom16 generates a cryptographically secure random string of 16 characters
-func GenerateRandom16() (string, error) {
-	// We need 12 bytes to get 16 characters in base64
-	randomBytes := make([]byte, 12)
-
-	// Read random bytes using crypto/rand
-	_, err := rand.Read(randomBytes)
-	if err != nil {
-		return "", err
-	}
-
-	// Encode to base64 and trim to exactly 16 characters
-	randomString := base64.URLEncoding.EncodeToString(randomBytes)[:16]
-
-	return randomString, nil
 }

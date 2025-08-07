@@ -42,7 +42,7 @@ func (s *PendingOrderService) ProcessPendingOrders() (int, error) {
 		} else {
 			processedCount++
 
-			err = s.customerService.CreateCustomerLog("purchase", "Purchase Failed", "Ticket package is automatically updated from 'pending' status to 'failed'", order.Customer)
+			err = s.customerService.CreateCustomerLog("purchase", "Purchase Failed", "Ticket package is automatically updated from 'pending' status to 'failed' for order no: "+order.OrderNo, order.Customer)
 		}
 	}
 

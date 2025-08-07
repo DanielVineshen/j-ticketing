@@ -42,7 +42,7 @@ func (s *InitiateOrderService) ProcessInitiateOrders() (int, error) {
 		} else {
 			processedCount++
 
-			err = s.customerService.CreateCustomerLog("purchase", "Purchase Failed", "Ticket package is automatically updated from 'initiate' status to 'failed'", order.Customer)
+			err = s.customerService.CreateCustomerLog("purchase", "Purchase Failed", "Ticket package is automatically updated from 'initiate' status to 'failed' for order no: "+order.OrderNo, order.Customer)
 		}
 	}
 

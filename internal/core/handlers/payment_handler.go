@@ -649,7 +649,9 @@ func (h *PaymentHandler) PaymentRedirect(c *fiber.Ctx) error {
 		//}
 	}
 
-	return c.Status(fiber.StatusOK).SendString(`{"status":200}`)
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"status": 200,
+	})
 }
 
 func cleanPayload(rawPayload string) string {

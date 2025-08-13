@@ -640,12 +640,13 @@ func (h *PaymentHandler) PaymentRedirect(c *fiber.Ctx) error {
 			if err != nil {
 				return err
 			}
-		} else {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"status":  "error",
-				"message": "Payment processed failed",
-			})
 		}
+		//else {
+		//	return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+		//		"status":  "error",
+		//		"message": "Payment processed failed",
+		//	})
+		//}
 	}
 
 	return c.Status(fiber.StatusOK).SendString(`{"status":200}`)

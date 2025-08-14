@@ -270,6 +270,17 @@ func (h *PaymentHandler) PaymentReturn(c *fiber.Ctx) error {
 		}
 	}
 
+	// Check if this is a server-to-server JSON request from JohorPay
+	contentType := c.Get("Content-Type")
+	if strings.Contains(contentType, "application/json") {
+		// This is a server-to-server request from JohorPay
+		// Just return status 200 to acknowledge receipt
+		return c.JSON(fiber.Map{
+			"status":  200,
+			"message": "success",
+		})
+	}
+
 	successURL := h.cfg.Server.FrontendBaseUrl + "/paymentRedirect"
 
 	log.Printf("Redirecting to external success page: %s", successURL)

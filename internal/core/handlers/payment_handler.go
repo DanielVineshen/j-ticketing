@@ -281,9 +281,10 @@ func (h *PaymentHandler) PaymentReturn(c *fiber.Ctx) error {
 		})
 	}
 
+	// Else redirect the customer back to the etiket website
 	successURL := h.cfg.Server.FrontendBaseUrl + "/paymentRedirect"
 
-	log.Printf("Redirecting to external success page: %s", successURL)
+	log.Printf("Redirecting to etiket success page: %s", successURL)
 
 	// Build the full URL with query parameters
 	redirectURL := fmt.Sprintf("%s?orderTicketGroupId=%s&transactionStatus=%s&orderNo=%s",

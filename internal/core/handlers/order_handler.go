@@ -3,7 +3,6 @@ package handlers
 
 import (
 	"fmt"
-	"github.com/gofiber/fiber/v2"
 	orderDto "j-ticketing/internal/core/dto/order"
 	services "j-ticketing/internal/core/services"
 	dbModels "j-ticketing/internal/db/models"
@@ -15,6 +14,8 @@ import (
 	"log"
 	"strconv"
 	"strings"
+
+	"github.com/gofiber/fiber/v2"
 )
 
 // OrderHandler handles HTTP requests for orders
@@ -495,12 +496,16 @@ func (h *OrderHandler) CreateFreeOrderTicketGroup(c *fiber.Ctx) error {
 	} else {
 		ticketGroupName = ""
 	}
+	totalQuantity := 0
+	for _, item := range orderItems {
+		totalQuantity += item.Quantity
+	}
 	orderOverview := email.OrderOverview{
 		TicketGroup:  ticketGroupName,
 		FullName:     orderTicketGroup.BuyerName,
 		PurchaseDate: orderTicketGroup.TransactionDate,
 		EntryDate:    orderItems[0].EntryDate,
-		Quantity:     len(orderItems),
+		Quantity:     totalQuantity,
 		OrderNumber:  orderTicketGroup.OrderNo,
 		Total:        total,
 	}

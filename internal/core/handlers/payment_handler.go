@@ -187,12 +187,16 @@ func (h *PaymentHandler) PaymentReturn(c *fiber.Ctx) error {
 			} else {
 				ticketGroupName = ""
 			}
+			totalQuantity := 0
+			for _, item := range orderItems {
+				totalQuantity += item.Quantity
+			}
 			orderOverview := email.OrderOverview{
 				TicketGroup:  ticketGroupName,
 				FullName:     order.BuyerName,
 				PurchaseDate: order.TransactionDate,
 				EntryDate:    orderItems[0].EntryDate,
-				Quantity:     len(orderItems),
+				Quantity:     totalQuantity,
 				OrderNumber:  order.OrderNo,
 				Total:        total,
 			}
@@ -574,12 +578,16 @@ func (h *PaymentHandler) PaymentRedirect(c *fiber.Ctx) error {
 			} else {
 				ticketGroupName = ""
 			}
+			totalQuantity := 0
+			for _, item := range orderItems {
+				totalQuantity += item.Quantity
+			}
 			orderOverview := email.OrderOverview{
 				TicketGroup:  ticketGroupName,
 				FullName:     order.BuyerName,
 				PurchaseDate: order.TransactionDate,
 				EntryDate:    orderItems[0].EntryDate,
-				Quantity:     len(orderItems),
+				Quantity:     totalQuantity,
 				OrderNumber:  order.OrderNo,
 				Total:        total,
 			}

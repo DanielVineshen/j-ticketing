@@ -11,3 +11,7 @@ func ParseFloat(s string) float64 {
 	}
 	return f
 }
+
+func Float64Ptr(v float64) *float64 {
+	return &v
+}

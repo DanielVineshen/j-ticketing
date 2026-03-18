@@ -89,6 +89,7 @@ const (
 	AverageOrderValue    SalesDataOption = "average_order_value"
 	TopSalesProduct      SalesDataOption = "top_sales_product"
 	SalesByAttraction    SalesDataOption = "sales_by_attraction"
+	SalesByProduct       SalesDataOption = "sales_by_product"
 	SalesByAgeGroup      SalesDataOption = "sales_by_age_group"
 	SalesByPaymentMethod SalesDataOption = "sales_by_payment_method"
 	SalesByNationality   SalesDataOption = "sales_by_nationality"
@@ -107,6 +108,8 @@ func (s SalesDataOption) GetLabel() string {
 		return "Top Selling Products"
 	case SalesByAttraction:
 		return "Sales by Attraction"
+	case SalesByProduct:
+		return "Sales by Product"
 	case SalesByAgeGroup:
 		return "Sales by Age Group"
 	case SalesByPaymentMethod:
@@ -126,6 +129,7 @@ func ValidSalesDataOptions() []string {
 		string(AverageOrderValue),
 		string(TopSalesProduct),
 		string(SalesByAttraction),
+		string(SalesByProduct),
 		string(SalesByAgeGroup),
 		string(SalesByPaymentMethod),
 		string(SalesByNationality),
@@ -140,6 +144,7 @@ func ValidSalesDataOptionsWithLabels() []DataOption {
 		AverageOrderValue,
 		TopSalesProduct,
 		SalesByAttraction,
+		SalesByProduct,
 		SalesByAgeGroup,
 		SalesByPaymentMethod,
 		SalesByNationality,

@@ -42,6 +42,7 @@ func GetDBConnection(config *config.Config, dbConfig *DBConfig) (*gorm.DB, error
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
 		Logger:                                   logger.Default.LogMode(dbConfig.LogLevel),
 		DisableForeignKeyConstraintWhenMigrating: true, // Disable foreign key constraints during migration
+		PrepareStmt:                              false,
 	})
 
 	if err != nil {

@@ -162,7 +162,7 @@ func (s *ReportService) validateDataOptions(reportType string, dataOptions []str
 }
 
 // GenerateReport generates a report based on configuration and date range
-func (s *ReportService) GenerateReport(req *dto.GenerateReportRequest) (*models.ReportAttachment, error) {
+func (s *ReportService) GenerateReport(req *dto.GenerateReportRequest) ([]*models.ReportAttachment, error) {
 	// Get report configuration
 	report, err := s.reportRepo.FindByID(req.ReportId)
 	if err != nil {
@@ -194,24 +194,57 @@ func (s *ReportService) GenerateReport(req *dto.GenerateReportRequest) (*models.
 		return nil, fmt.Errorf("failed to generate report data: %w", err)
 	}
 
-	// Generate Excel file
-	excelFile, err := s.excelService.GenerateExcelReport(reportData)
+	// Generate Excel file first (always needed, even for PDF conversion)
+	excelFile, err := s.excelService.GenerateExcelReport(reportData, false)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate excel file: %w", err)
 	}
 
-	// Save file and create attachment record
-	attachment, err := s.saveReportAttachment(report, excelFile, req.StartDate, req.EndDate, req.Mode)
-	if err != nil {
-		return nil, fmt.Errorf("failed to save report attachment: %w", err)
+	if len(req.Formats) == 0 {
+		req.Formats = []string{"xlsx"} // default
 	}
 
-	// Send email if configured
-	if report.EmailTo != "" {
-		go s.sendReportEmail(report, attachment)
+	var attachments []*models.ReportAttachment
+
+	for _, format := range req.Formats {
+		var fileBytes []byte
+
+		switch format {
+		case "xlsx":
+			fileBytes = excelFile
+
+		case "csv":
+			csvBytes, err := s.convertExcelToCSV(reportData)
+			if err != nil {
+				return nil, fmt.Errorf("failed to convert to csv: %w", err)
+			}
+			fileBytes = csvBytes
+
+		case "pdf":
+			// Generate excel with chart below for better PDF layout
+			excelForPDF, err := s.excelService.GenerateExcelReport(reportData, true) // chart below table
+			if err != nil {
+				return nil, fmt.Errorf("failed to generate excel for pdf: %w", err)
+			}
+			pdfBytes, err := s.convertExcelToPDF(excelForPDF, report.Title)
+			if err != nil {
+				return nil, fmt.Errorf("failed to convert to pdf: %w", err)
+			}
+			fileBytes = pdfBytes
+
+		default:
+			return nil, fmt.Errorf("unsupported format: %s", format)
+		}
+
+		attachment, err := s.saveReportAttachment(report, fileBytes, req.StartDate, req.EndDate, req.Mode, format)
+		if err != nil {
+			return nil, fmt.Errorf("failed to save %s attachment: %w", format, err)
+		}
+
+		attachments = append(attachments, attachment)
 	}
 
-	return attachment, nil
+	return attachments, nil
 }
 
 // generateSalesReport generates data for sales report
@@ -244,6 +277,10 @@ func (s *ReportService) generateSalesReport(report *models.Report, dataOptions [
 			}
 		case string(dto.SalesByAttraction):
 			if err := s.addSalesByAttractionData(reportData, startDate, endDate); err != nil {
+				return nil, err
+			}
+		case string(dto.SalesByProduct):
+			if err := s.addSalesByProductData(reportData, startDate, endDate); err != nil {
 				return nil, err
 			}
 		case string(dto.SalesByAgeGroup):
@@ -520,6 +557,68 @@ func (s *ReportService) addSalesByAttractionData(reportData *dto.ExcelReportData
 	return nil
 }
 
+func (s *ReportService) addSalesByProductData(reportData *dto.ExcelReportData, startDate, endDate string) error {
+	data, err := s.salesAnalyticsService.GetSalesByTicketVariant(startDate, endDate)
+	if err != nil {
+		return err
+	}
+
+	tableHeaders := []string{"Ticket", "Total Orders", "Total Revenue", "Sales Percentage"}
+
+	// Convert to table data
+	tableData := make([]map[string]interface{}, 0, len(data.TicketVariantTrend))
+	chartData := make([]map[string]interface{}, 0)
+
+	for _, attraction := range data.TicketVariantTrend {
+		tableData = append(tableData, map[string]interface{}{
+			"Ticket":           fmt.Sprintf("%s - %s", attraction.TicketGroup, attraction.TicketVariantName),
+			"Total Orders":     attraction.TotalQuantity,
+			"Total Revenue":    attraction.TotalRevenue,
+			"Sales Percentage": fmt.Sprintf("%.2f%%", attraction.SalesPercentage),
+		})
+
+		// Only include in chart if there are sales
+		if attraction.TotalQuantity > 0 {
+			chartData = append(chartData, map[string]interface{}{
+				"Ticket": fmt.Sprintf("%s - %s", attraction.TicketGroup, attraction.TicketVariantName),
+				"Orders": attraction.TotalQuantity,
+			})
+		}
+	}
+
+	if len(tableData) == 0 {
+		tableData = append(tableData, map[string]interface{}{
+			"Ticket":           "",
+			"Total Orders":     "",
+			"Total Revenue":    "",
+			"Sales Percentage": "",
+		})
+	}
+
+	if len(chartData) == 0 {
+		chartData = append(chartData, map[string]interface{}{
+			"Ticket": "No Data",
+			"Orders": 0,
+		})
+	}
+
+	dataSet := dto.ExcelDataSet{
+		Title:        "Sales by Product",
+		Type:         "table",
+		TableHeaders: tableHeaders,
+		TableData:    tableData,
+		ChartConfig: &dto.ChartConfig{
+			ChartType: "pie",
+			XAxis:     "Ticket",
+			YAxis:     "Orders",
+			Data:      chartData,
+		},
+	}
+
+	reportData.DataSets = append(reportData.DataSets, dataSet)
+	return nil
+}
+
 func (s *ReportService) addSalesByAgeGroupData(reportData *dto.ExcelReportData, startDate, endDate string) error {
 	data, err := s.salesAnalyticsService.GetSalesByAgeGroup(startDate, endDate)
 	if err != nil {
@@ -589,6 +688,22 @@ func (s *ReportService) addSalesByPaymentMethodData(reportData *dto.ExcelReportD
 		chartData = append(chartData, map[string]interface{}{
 			"PaymentMethod": paymentMethod.PaymentMethod,
 			"Orders":        paymentMethod.TotalOrders,
+		})
+	}
+
+	if len(tableData) == 0 {
+		tableData = append(tableData, map[string]interface{}{
+			"Ticket":           "",
+			"Total Orders":     "",
+			"Total Revenue":    "",
+			"Sales Percentage": "",
+		})
+	}
+
+	if len(chartData) == 0 {
+		chartData = append(chartData, map[string]interface{}{
+			"PaymentMethod": "No Data",
+			"Orders":        0,
 		})
 	}
 
@@ -1737,16 +1852,32 @@ func (s *ReportService) addVisitorsByDeviceData(reportData *dto.ExcelReportData,
 	return nil
 }
 
-func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []byte, startDate, endDate string, mode string) (*models.ReportAttachment, error) {
+func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []byte, startDate, endDate string, mode string, format string) (*models.ReportAttachment, error) {
 	// Generate unique filename
 	timestamp := time.Now().Format("20060102_150405")
 	randomStr := s.generateRandomString(8)
-	filename := fmt.Sprintf("%s_%s_%s_to_%s_%s.xlsx",
+
+	// Map format to content type and extension
+	var contentType, ext string
+	switch format {
+	case "csv":
+		contentType = "text/csv"
+		ext = "csv"
+	case "pdf":
+		contentType = "application/pdf"
+		ext = "pdf"
+	default:
+		contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+		ext = "xlsx"
+	}
+
+	filename := fmt.Sprintf("%s_%s_%s_to_%s_%s.%s",
 		strings.ReplaceAll(report.Title, " ", "_"),
 		timestamp,
 		startDate,
 		endDate,
 		randomStr,
+		ext,
 	)
 
 	// Get storage path
@@ -1780,7 +1911,7 @@ func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []
 		AttachmentName:  filename,
 		AttachmentPath:  filePath,
 		AttachmentSize:  int64(len(excelFile)),
-		ContentType:     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+		ContentType:     contentType,
 		UniqueExtension: filename,
 		IsEmailSent:     isEmailSent,
 		GeneratedDate:   time.Now().Format("2006-01-02"),
@@ -1801,10 +1932,6 @@ func (s *ReportService) generateRandomString(length int) string {
 	bytes := make([]byte, length/2)
 	rand.Read(bytes)
 	return hex.EncodeToString(bytes)[:length]
-}
-
-func (s *ReportService) sendReportEmail(report *models.Report, attachment *models.ReportAttachment) {
-	// Implementation for sending email with attachment
 }
 
 // GetReport retrieves a single report by ID

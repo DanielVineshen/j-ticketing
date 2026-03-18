@@ -8,6 +8,7 @@ import (
 	"j-ticketing/internal/db/repositories"
 	"j-ticketing/pkg/utils"
 	"math"
+	"sort"
 	"time"
 )
 
@@ -687,6 +688,15 @@ func (s *SalesAnalyticsService) generateTicketVariantTrend(successfulOrders []mo
 		}
 		ticketVariantTrend = append(ticketVariantTrend, *variantData)
 	}
+
+	// Sort results ascending by ticket group, then by variant name within each group
+	// to ensure consistent and readable ordering in the output
+	sort.Slice(ticketVariantTrend, func(i, j int) bool {
+		if ticketVariantTrend[i].TicketGroup != ticketVariantTrend[j].TicketGroup {
+			return ticketVariantTrend[i].TicketGroup < ticketVariantTrend[j].TicketGroup
+		}
+		return ticketVariantTrend[i].TicketVariantName < ticketVariantTrend[j].TicketVariantName
+	})
 
 	return ticketVariantTrend
 }

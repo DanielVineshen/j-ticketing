@@ -4,6 +4,11 @@ package service
 import (
 	"fmt"
 	dto "j-ticketing/internal/core/dto/report"
+	util "j-ticketing/pkg/utils"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -20,7 +25,7 @@ func NewExcelService() *ExcelService {
 }
 
 // GenerateExcelReport generates an Excel file from report data
-func (s *ExcelService) GenerateExcelReport(reportData *dto.ExcelReportData) ([]byte, error) {
+func (s *ExcelService) GenerateExcelReport(reportData *dto.ExcelReportData, belowTable bool) ([]byte, error) {
 	f := excelize.NewFile()
 	defer f.Close()
 
@@ -41,7 +46,7 @@ func (s *ExcelService) GenerateExcelReport(reportData *dto.ExcelReportData) ([]b
 			sheetName = shortName
 		}
 
-		if err := s.createDataSheet(f, sheetName, &dataSet); err != nil {
+		if err := s.createDataSheet(f, sheetName, &dataSet, belowTable); err != nil {
 			return nil, fmt.Errorf("failed to create data sheet %s: %w", sheetName, err)
 		}
 	}
@@ -70,6 +75,27 @@ func (s *ExcelService) createOverviewSheet(f *excelize.File, reportData *dto.Exc
 		return err
 	}
 	f.SetActiveSheet(index)
+
+	//// Set landscape orientation for better table readability
+	//landscape := "landscape"
+	//err = f.SetPageLayout(sheetName, &excelize.PageLayoutOptions{
+	//	Orientation: &landscape,
+	//})
+	//if err != nil {
+	//	return err
+	//}
+	//
+	//err = f.SetPageMargins(sheetName, &excelize.PageLayoutMarginsOptions{
+	//	Top:    util.Float64Ptr(0.25),
+	//	Bottom: util.Float64Ptr(0.25),
+	//	Left:   util.Float64Ptr(0.25),
+	//	Right:  util.Float64Ptr(0.25),
+	//	Header: util.Float64Ptr(0),
+	//	Footer: util.Float64Ptr(0),
+	//})
+	//if err != nil {
+	//	return err
+	//}
 
 	// Title and header styling
 	titleStyle, _ := f.NewStyle(&excelize.Style{
@@ -162,8 +188,29 @@ func (s *ExcelService) createOverviewSheet(f *excelize.File, reportData *dto.Exc
 }
 
 // createDataSheet creates a sheet for each dataset
-func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataSet *dto.ExcelDataSet) error {
+func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataSet *dto.ExcelDataSet, belowTable bool) error {
 	_, err := f.NewSheet(sheetName)
+	if err != nil {
+		return err
+	}
+
+	// Set landscape orientation for better table readability
+	landscape := "landscape"
+	err = f.SetPageLayout(sheetName, &excelize.PageLayoutOptions{
+		Orientation: &landscape,
+	})
+	if err != nil {
+		return err
+	}
+
+	err = f.SetPageMargins(sheetName, &excelize.PageLayoutMarginsOptions{
+		Top:    util.Float64Ptr(0.25),
+		Bottom: util.Float64Ptr(0.25),
+		Left:   util.Float64Ptr(0.25),
+		Right:  util.Float64Ptr(0.25),
+		Header: util.Float64Ptr(0),
+		Footer: util.Float64Ptr(0),
+	})
 	if err != nil {
 		return err
 	}
@@ -248,7 +295,7 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 
 		// Add chart if configured
 		if dataSet.ChartConfig != nil {
-			if err := s.addChartToSheet(f, sheetName, dataSet.ChartConfig, len(dataSet.TableData), currentRow, len(dataSet.TableHeaders)); err != nil {
+			if err := s.addChartToSheet(f, sheetName, dataSet.ChartConfig, len(dataSet.TableData), currentRow, len(dataSet.TableHeaders), belowTable); err != nil {
 				fmt.Printf("Warning: Failed to add chart to sheet %s: %v\n", sheetName, err)
 			}
 		}
@@ -262,19 +309,11 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 		}
 	}
 
-	// Add chart if chart config exists
-	if dataSet.ChartConfig != nil {
-		if err := s.addChartToSheet(f, sheetName, dataSet.ChartConfig, len(dataSet.TableData), currentRow, len(dataSet.TableHeaders)); err != nil {
-			// Log error but don't fail the whole process
-			fmt.Printf("Warning: Failed to add chart to sheet %s: %v\n", sheetName, err)
-		}
-	}
-
 	return nil
 }
 
 // addChartToSheet adds a chart to the specified sheet
-func (s *ExcelService) addChartToSheet(f *excelize.File, sheetName string, chartConfig *dto.ChartConfig, dataRows, startRow, tableHeadersLen int) error {
+func (s *ExcelService) addChartToSheet(f *excelize.File, sheetName string, chartConfig *dto.ChartConfig, dataRows, startRow, tableHeadersLen int, belowTable bool) error {
 	var chartType excelize.ChartType
 	switch chartConfig.ChartType {
 	case "bar":
@@ -323,7 +362,7 @@ func (s *ExcelService) addChartToSheet(f *excelize.File, sheetName string, chart
 
 	// Set minimum and maximum bounds
 	minHeight := 200
-	maxHeight := 800
+	maxHeight := 400
 	if dynamicHeight < minHeight {
 		dynamicHeight = minHeight
 	}
@@ -361,9 +400,22 @@ func (s *ExcelService) addChartToSheet(f *excelize.File, sheetName string, chart
 		},
 	}
 
-	// Place chart next to table
-	chartColumn := s.getColumn("A", tableHeadersLen+1) // Give an extra column between the data and graph
-	cell := fmt.Sprintf("%s%d", chartColumn, startRow)
+	// Place chart based on belowTable flag
+	var cell string
+	if belowTable {
+		chartRow := startRow + 1 + dataRows + 2
+
+		// Insert manual page break before the chart row
+		if err := f.InsertPageBreak(sheetName, fmt.Sprintf("A%d", chartRow)); err != nil {
+			log.Printf("Warning: Failed to insert page break: %v", err)
+		}
+
+		cell = fmt.Sprintf("A%d", chartRow)
+	} else {
+		chartColumn := s.getColumn("A", tableHeadersLen+1)
+		cell = fmt.Sprintf("%s%d", chartColumn, startRow)
+	}
+
 	if err := f.AddChart(sheetName, cell, chart); err != nil {
 		return err
 	}
@@ -502,4 +554,122 @@ func (s *ExcelService) getColumn(startColumn string, offset int) string {
 
 	// Method 2: For multi-letter columns, use the helper functions
 	return s.addToColumn(startColumn, offset)
+}
+
+func (s *ReportService) convertExcelToPDF(excelBytes []byte, title string) ([]byte, error) {
+	// Use os.TempDir() instead of hardcoded /tmp (works on both Windows and Linux)
+	tmpDir := filepath.Join(os.TempDir(), fmt.Sprintf("libreoffice_%s", s.generateRandomString(8)))
+	if err := os.MkdirAll(tmpDir, 0755); err != nil {
+		return nil, fmt.Errorf("failed to create temp dir: %w", err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	// Sanitize title for filename (remove special characters)
+	safeTitle := strings.ReplaceAll(title, " ", "_")
+	safeTitle = strings.ReplaceAll(safeTitle, "/", "_")
+	safeTitle = strings.ReplaceAll(safeTitle, "\\", "_")
+
+	tmpXlsxPath := filepath.Join(tmpDir, fmt.Sprintf("%s.xlsx", safeTitle))
+	if err := os.WriteFile(tmpXlsxPath, excelBytes, 0644); err != nil {
+		return nil, fmt.Errorf("failed to write temp excel file: %w", err)
+	}
+
+	// Log paths for debugging
+	log.Printf("Temp xlsx path: %s", tmpXlsxPath)
+	log.Printf("Temp output dir: %s", tmpDir)
+
+	libreOfficePath := os.Getenv("LIBREOFFICE_PATH")
+	if libreOfficePath == "" {
+		libreOfficePath = "libreoffice"
+	}
+
+	cmd := exec.Command(libreOfficePath,
+		"--headless",
+		"--convert-to", "pdf",
+		"--outdir", tmpDir,
+		tmpXlsxPath,
+	)
+
+	// Only set HOME for Linux/K8s, skip on Windows
+	if os.Getenv("GOOS") != "windows" {
+		cmd.Env = append(os.Environ(), "HOME=/tmp")
+	} else {
+		cmd.Env = os.Environ()
+	}
+
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("LibreOffice conversion failed: %w, output: %s", err, string(output))
+	}
+
+	log.Printf("LibreOffice output: %s", string(output))
+
+	// Read converted PDF
+	pdfPath := filepath.Join(tmpDir, fmt.Sprintf("%s.pdf", safeTitle))
+	pdfBytes, err := os.ReadFile(pdfPath)
+	if err != nil {
+		// List files in tmpDir to debug what was actually generated
+		files, _ := os.ReadDir(tmpDir)
+		fileNames := make([]string, 0)
+		for _, f := range files {
+			fileNames = append(fileNames, f.Name())
+		}
+		return nil, fmt.Errorf("failed to read converted pdf, files in tmpDir: %v, error: %w", fileNames, err)
+	}
+
+	log.Printf("Successfully converted excel to PDF: %s", pdfPath)
+	return pdfBytes, nil
+}
+
+func (s *ReportService) convertExcelToCSV(reportData *dto.ExcelReportData) ([]byte, error) {
+	var sb strings.Builder
+
+	// Write report header info
+	sb.WriteString(fmt.Sprintf("Report Title,%s\n", reportData.ReportTitle))
+	sb.WriteString(fmt.Sprintf("Start Date,%s\n", reportData.StartDate))
+	sb.WriteString(fmt.Sprintf("End Date,%s\n", reportData.EndDate))
+	sb.WriteString(fmt.Sprintf("Generated At,%s\n", time.Now().Format("2006-01-02 15:04:05")))
+	sb.WriteString("\n")
+
+	// Write each dataset
+	for _, dataSet := range reportData.DataSets {
+		// Dataset title
+		sb.WriteString(fmt.Sprintf("%s\n", dataSet.Title))
+
+		// Write summary data if present
+		if len(dataSet.SummaryData) > 0 {
+			for _, item := range dataSet.SummaryData {
+				sb.WriteString(fmt.Sprintf("%s,%v\n", item.Key, item.Value))
+			}
+			sb.WriteString("\n")
+		}
+
+		// Write table headers
+		if len(dataSet.TableHeaders) > 0 {
+			sb.WriteString(strings.Join(dataSet.TableHeaders, ",") + "\n")
+		}
+
+		// Write table rows in correct column order
+		for _, row := range dataSet.TableData {
+			values := make([]string, len(dataSet.TableHeaders))
+			for i, header := range dataSet.TableHeaders {
+				val := row[header]
+				if val == nil {
+					values[i] = ""
+				} else {
+					// Wrap in quotes if value contains a comma
+					strVal := fmt.Sprintf("%v", val)
+					if strings.Contains(strVal, ",") {
+						strVal = fmt.Sprintf("\"%s\"", strVal)
+					}
+					values[i] = strVal
+				}
+			}
+			sb.WriteString(strings.Join(values, ",") + "\n")
+		}
+
+		sb.WriteString("\n") // spacing between datasets
+	}
+
+	return []byte(sb.String()), nil
 }

@@ -45,11 +45,9 @@ func NewReportEmailRetryService(
 func (s *ReportEmailRetryService) ProcessFailedEmailReports() (int, error) {
 	log.Printf("Starting failed report email processing")
 
-	// Use UTC time for UTC field comparison
 	currentTime := time.Now().UTC()
-
-	// Find attachments that need email retry (created more than 5 minutes ago and not emailed)
 	cutoffTime := currentTime.Add(-5 * time.Minute)
+
 	attachments, err := s.reportAttachmentRepo.FindPendingEmails(cutoffTime)
 	if err != nil {
 		return 0, fmt.Errorf("failed to find pending email attachments: %w", err)
@@ -62,61 +60,75 @@ func (s *ReportEmailRetryService) ProcessFailedEmailReports() (int, error) {
 
 	log.Printf("Found %d report attachments with failed/pending emails", len(attachments))
 
-	processedCount := 0
-	for _, attachment := range attachments {
-		err := s.retryReportEmail(&attachment)
-		if err != nil {
-			log.Printf("Failed to retry email for attachment %d: %v", attachment.ReportAttachmentId, err)
-			continue
-		}
-		processedCount++
+	// Group attachments by ReportId so all formats are sent in one email
+	groupedAttachments := make(map[uint][]*models.ReportAttachment)
+	for i := range attachments {
+		att := &attachments[i]
+		groupedAttachments[att.ReportId] = append(groupedAttachments[att.ReportId], att)
 	}
 
-	log.Printf("Successfully retried %d report emails", processedCount)
+	processedCount := 0
+	for reportId, attachmentGroup := range groupedAttachments {
+		err := s.retryReportEmail(attachmentGroup)
+		if err != nil {
+			log.Printf("Failed to retry email for report %d: %v", reportId, err)
+			continue
+		}
+		processedCount += len(attachmentGroup)
+	}
+
+	log.Printf("Successfully retried emails for %d attachments", processedCount)
 	return processedCount, nil
 }
 
-// retryReportEmail attempts to send the email for a report attachment
-func (s *ReportEmailRetryService) retryReportEmail(attachment *models.ReportAttachment) error {
-	log.Printf("Retrying email for attachment %d (%s)", attachment.ReportAttachmentId, attachment.AttachmentName)
+// retryReportEmail attempts to send one email with all attachments for a report
+func (s *ReportEmailRetryService) retryReportEmail(attachments []*models.ReportAttachment) error {
+	if len(attachments) == 0 {
+		return nil
+	}
 
-	// Get the associated report
-	report, err := s.reportRepo.FindByID(attachment.ReportId)
+	log.Printf("Retrying email for report %d with %d attachment(s)", attachments[0].ReportId, len(attachments))
+
+	// All attachments belong to the same report, fetch it once
+	report, err := s.reportRepo.FindByID(attachments[0].ReportId)
 	if err != nil {
 		return fmt.Errorf("failed to find report: %w", err)
 	}
 	if report == nil {
-		return fmt.Errorf("report not found for attachment %d", attachment.ReportAttachmentId)
+		return fmt.Errorf("report not found for attachment %d", attachments[0].ReportAttachmentId)
 	}
 
 	// Skip if report is deleted or has no email recipient
 	if report.IsDeleted || report.EmailTo == "" {
-		log.Printf("Skipping attachment %d - report deleted or no email recipient", attachment.ReportAttachmentId)
+		log.Printf("Skipping report %d - report deleted or no email recipient", report.ReportId)
 		return nil
 	}
 
-	// Check if file still exists
-	if _, err := os.Stat(attachment.AttachmentPath); os.IsNotExist(err) {
-		return fmt.Errorf("Excel file not found: %s", attachment.AttachmentPath)
+	// Check all files still exist on disk before attempting to send
+	for _, attachment := range attachments {
+		if _, err := os.Stat(attachment.AttachmentPath); os.IsNotExist(err) {
+			return fmt.Errorf("file not found: %s", attachment.AttachmentPath)
+		}
 	}
 
-	// Extract date range from filename or use generic dates
-	startDate, endDate := s.extractDateRangeFromFilename(attachment.AttachmentName)
+	// Extract date range from first attachment filename
+	startDate, endDate := s.extractDateRangeFromFilename(attachments[0].AttachmentName)
 
-	// Send the email
-	err = s.reportProcessingService.sendReportEmail(report, attachment, startDate, endDate)
+	// Send one email with all attachments
+	err = s.reportProcessingService.sendReportEmail(report, attachments, startDate, endDate)
 	if err != nil {
 		return fmt.Errorf("failed to send email: %w", err)
 	}
 
-	// Mark as sent
-	err = s.markEmailAsSent(attachment)
-	if err != nil {
-		log.Printf("Warning: Failed to mark email as sent for attachment %d: %v", attachment.ReportAttachmentId, err)
-		// Don't return error - email was sent successfully
+	// Mark all attachments as sent
+	for _, attachment := range attachments {
+		if err := s.markEmailAsSent(attachment); err != nil {
+			log.Printf("Warning: Failed to mark email as sent for attachment %d: %v", attachment.ReportAttachmentId, err)
+		} else {
+			log.Printf("Successfully retried email for attachment %d to %s", attachment.ReportAttachmentId, report.EmailTo)
+		}
 	}
 
-	log.Printf("Successfully retried email for attachment %d to %s", attachment.ReportAttachmentId, report.EmailTo)
 	return nil
 }
 

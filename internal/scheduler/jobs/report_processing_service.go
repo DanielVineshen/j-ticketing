@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 
 	dto "j-ticketing/internal/core/dto/report"
@@ -264,38 +267,45 @@ func (s *ReportProcessingService) generateAndSendReport(report *models.Report, c
 		ReportId:  report.ReportId,
 		StartDate: startDate,
 		EndDate:   endDate,
+		Formats:   []string{"xlsx", "csv", "pdf"},
 	}
 
-	attachment, err := s.reportService.GenerateReport(generateReq)
+	attachments, err := s.reportService.GenerateReport(generateReq)
 	if err != nil {
 		return fmt.Errorf("failed to generate report: %w", err)
 	}
 
-	// Send email with Excel attachment if configured
+	// Send email with all attachments if configured
 	if report.EmailTo != "" {
-		err := s.sendReportEmail(report, attachment, startDate, endDate)
+		err := s.sendReportEmail(report, attachments, startDate, endDate)
 		if err != nil {
 			log.Printf("Warning: Failed to send report email to %s: %v", report.EmailTo, err)
 			// Don't return error here - the report was successfully generated
 			// The email retry scheduler will pick it up later
 		} else {
 			log.Printf("Successfully sent report email to %s", report.EmailTo)
-			// Mark email as sent
-			err = s.markEmailAsSent(attachment.ReportAttachmentId)
-			if err != nil {
-				log.Printf("Warning: Failed to mark email as sent for attachment %d: %v", attachment.ReportAttachmentId, err)
+			// Mark all attachments as sent
+			for _, attachment := range attachments {
+				if err := s.markEmailAsSent(attachment.ReportAttachmentId); err != nil {
+					log.Printf("Warning: Failed to mark email as sent for attachment %d: %v", attachment.ReportAttachmentId, err)
+				}
 			}
 		}
 	}
 
 	// Update last_date_sent in the database
-	err = s.updateLastDateSent(report, currentTime)
-	if err != nil {
+	if err := s.updateLastDateSent(report, currentTime); err != nil {
 		log.Printf("Warning: Failed to update last_date_sent for report %d: %v", report.ReportId, err)
 		// Don't return error here - the report was successfully sent
 	}
 
-	log.Printf("Successfully generated and sent report %d. Attachment ID: %d", report.ReportId, attachment.ReportAttachmentId)
+	// Log all generated attachment IDs
+	attachmentIDs := make([]string, 0, len(attachments))
+	for _, att := range attachments {
+		attachmentIDs = append(attachmentIDs, strconv.Itoa(int(att.ReportAttachmentId)))
+	}
+	log.Printf("Successfully generated and sent report %d. Attachment IDs: %s", report.ReportId, strings.Join(attachmentIDs, ", "))
+
 	return nil
 }
 
@@ -371,27 +381,29 @@ func (s *ReportProcessingService) updateLastDateSent(report *models.Report, sent
 	return s.reportRepo.UpdateLastDateSent(report.ReportId, sentTimeStr)
 }
 
-// sendReportEmail sends an email with the Excel report attachment
-func (s *ReportProcessingService) sendReportEmail(report *models.Report, attachment *models.ReportAttachment, startDate, endDate string) error {
-	// Read the Excel file from disk
-	excelBytes, err := os.ReadFile(attachment.AttachmentPath)
-	if err != nil {
-		return fmt.Errorf("failed to read Excel file: %w", err)
+// sendReportEmail sends an email with the report attachments (xlsx, csv, pdf)
+func (s *ReportProcessingService) sendReportEmail(report *models.Report, attachments []*models.ReportAttachment, startDate, endDate string) error {
+	// Build email attachments from all generated files
+	emailAttachments := make([]email.Attachment, 0, len(attachments))
+
+	for _, attachment := range attachments {
+		fileBytes, err := os.ReadFile(attachment.AttachmentPath)
+		if err != nil {
+			return fmt.Errorf("failed to read file %s: %w", attachment.AttachmentName, err)
+		}
+
+		emailAttachments = append(emailAttachments, email.Attachment{
+			Name:    attachment.AttachmentName,
+			Content: fileBytes,
+			Type:    attachment.ContentType,
+		})
 	}
 
-	// Create email attachment
-	emailAttachment := email.Attachment{
-		Name:    attachment.AttachmentName,
-		Content: excelBytes,
-		Type:    attachment.ContentType,
-	}
-
-	// Determine email subject and body based on frequency
+	// Use first attachment for email body reference (or just use report info)
 	subject := s.generateEmailSubject(report, startDate, endDate)
-	body := s.generateEmailBody(report, startDate, endDate, attachment)
+	body := s.generateEmailBody(report, startDate, endDate, attachments)
 
-	// Send email using the existing email service with attachments
-	return s.emailService.SendEmailWithAttachments([]string{report.EmailTo}, subject, body, []email.Attachment{emailAttachment})
+	return s.emailService.SendEmailWithAttachments([]string{report.EmailTo}, subject, body, emailAttachments)
 }
 
 // generateEmailSubject creates an appropriate email subject for the report
@@ -415,13 +427,21 @@ func (s *ReportProcessingService) generateEmailSubject(report *models.Report, st
 }
 
 // generateEmailBody creates an appropriate email body for the report
-func (s *ReportProcessingService) generateEmailBody(report *models.Report, startDate, endDate string, attachment *models.ReportAttachment) string {
+func (s *ReportProcessingService) generateEmailBody(report *models.Report, startDate, endDate string, attachments []*models.ReportAttachment) string {
 	// Get current time in Malaysia timezone for the email
 	currentTime, _ := utils.GetCurrentMalaysiaTime()
 	sentTime := currentTime.Format("2006-01-02 15:04:05 MST")
 
-	// Calculate file size in a readable format
-	fileSize := s.formatFileSize(attachment.AttachmentSize)
+	// Build attachment details rows for all formats
+	attachmentRows := ""
+	for _, attachment := range attachments {
+		ext := strings.ToUpper(strings.TrimPrefix(filepath.Ext(attachment.AttachmentName), "."))
+		fileSize := s.formatFileSize(attachment.AttachmentSize)
+		attachmentRows += fmt.Sprintf(`
+            <div class="info-row"><span class="label">%s:</span> <span class="value">%s (%s)</span></div>`,
+			ext, attachment.AttachmentName, fileSize,
+		)
+	}
 
 	// Create HTML email body
 	return fmt.Sprintf(`
@@ -458,12 +478,9 @@ func (s *ReportProcessingService) generateEmailBody(report *models.Report, start
 
 				<div class="attachment-info">
 					<h4>📎 Attachment Details</h4>
-					<div class="info-row"><span class="label">File Name:</span> <span class="value">%s</span></div>
-					<div class="info-row"><span class="label">File Size:</span> <span class="value">%s</span></div>
-					<div class="info-row"><span class="label">Format:</span> <span class="value">Excel (.xlsx)</span></div>
+					%s
 				</div>
-
-				<p>The attached Excel file contains all the requested data and analytics for the specified period.</p>
+				<p>The attached files contain all the requested data and analytics for the specified period.</p>
 			</div>
 			<div class="footer">
 				<p>This is an automated message from the Johor Ticketing System</p>
@@ -478,8 +495,7 @@ func (s *ReportProcessingService) generateEmailBody(report *models.Report, start
 		startDate,
 		endDate,
 		sentTime,
-		attachment.AttachmentName,
-		fileSize,
+		attachmentRows,
 		currentTime.Year(),
 	)
 }

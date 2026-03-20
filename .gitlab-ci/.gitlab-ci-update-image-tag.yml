@@ -16,14 +16,14 @@ variables:
   tags:
     - mashup-runner
 
-update_image_tag_staging:
+update_image_tag_staging: 
   <<: *update_image_tag_template
   stage: update_image_tag_staging
   variables:
     TARGET_DIR: ticket-iac/overlays/dev/ticketing
     ENV_NAME: Staging
   environment:
-    name: Staging
+    name: Staging 
   only:
     - dev
 

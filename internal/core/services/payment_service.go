@@ -141,6 +141,11 @@ func (s *PaymentService) PostToZooAPI(orderNo string) (*models.OrderTicketGroup,
 		// Create a new HTTP client
 		client := &http.Client{
 			Timeout: time.Second * 60,
+			Transport: &http.Transport{
+				TLSClientConfig: &tls.Config{
+					InsecureSkipVerify: true,
+				},
+			},
 		}
 
 		req, err := http.NewRequest("POST", generalModel.ZooApiBaseUrl+generalModel.ZooQrEndpoint, bytes.NewBuffer(jsonData))
@@ -291,6 +296,11 @@ func generateZooAPIToken(generalModel *models.General) (string, error) {
 	// Create a new HTTP client
 	client := &http.Client{
 		Timeout: time.Second * 30,
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{
+				InsecureSkipVerify: true,
+			},
+		},
 	}
 
 	// Create a new request

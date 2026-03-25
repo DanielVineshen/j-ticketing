@@ -2,6 +2,7 @@
 package external
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -53,8 +54,14 @@ func NewZooAPIClient(baseURL, tokenEndpoint, ticketEndpoint, username, password 
 		ticketEndpoint: ticketEndpoint,
 		username:       username,
 		password:       password,
-		httpClient:     &http.Client{Timeout: 30 * time.Second},
-	}
+		httpClient: &http.Client{
+			Timeout: 30 * time.Second,
+			Transport: &http.Transport{
+				TLSClientConfig: &tls.Config{
+					InsecureSkipVerify: true,
+				},
+			},
+		}}
 }
 
 // GetToken gets an access token from the Zoo API

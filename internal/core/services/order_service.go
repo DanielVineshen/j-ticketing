@@ -746,6 +746,11 @@ func (s *OrderService) getBankNameByCode(bankCode, mode string) (string, error) 
 	// Create a new HTTP client
 	client := &http.Client{
 		Timeout: time.Second * 30,
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{
+				InsecureSkipVerify: true,
+			},
+		},
 	}
 
 	// Create a new request

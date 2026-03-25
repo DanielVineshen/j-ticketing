@@ -3,6 +3,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/tls"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -203,6 +204,11 @@ func fetchAvailableTickets(config LoadTestConfig) error {
 	// Create HTTP client with timeout
 	client := &http.Client{
 		Timeout: 60 * time.Second,
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{
+				InsecureSkipVerify: true,
+			},
+		},
 	}
 
 	// Make the request
@@ -386,6 +392,11 @@ func makeRequest(config LoadTestConfig, request CreateFreeOrderRequest) (int, st
 	// Create HTTP client with timeout
 	client := &http.Client{
 		Timeout: 120 * time.Second,
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{
+				InsecureSkipVerify: true,
+			},
+		},
 	}
 
 	// Make the request

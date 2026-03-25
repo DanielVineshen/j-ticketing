@@ -40,16 +40,14 @@ RUN echo "deb http://deb.debian.org/debian bookworm contrib non-free" >> /etc/ap
     apt-get clean
 
 RUN mkdir -p /root/.config/libreoffice/4/user && \
-    cat > /root/.config/libreoffice/4/user/registrymodifications.xcu << 'EOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<oor:items xmlns:oor="http://openoffice.org/2001/registry">
-  <item oor:path="/org.openoffice.Office.Common/Font/Substitution">
-    <prop oor:name="Replacement" oor:op="fuse">
-      <value>Calibri=Liberation Sans;Cambria=Liberation Serif</value>
-    </prop>
-  </item>
-</oor:items>
-EOF
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n\
+<oor:items xmlns:oor="http://openoffice.org/2001/registry">\n\
+  <item oor:path="/org.openoffice.Office.Common/Font/Substitution">\n\
+    <prop oor:name="Replacement" oor:op="fuse">\n\
+      <value>Calibri=Liberation Sans;Cambria=Liberation Serif</value>\n\
+    </prop>\n\
+  </item>\n\
+</oor:items>\n' > /root/.config/libreoffice/4/user/registrymodifications.xcu
 
 # Copy the binary from the builder stage
 COPY --from=builder /app/core-server .

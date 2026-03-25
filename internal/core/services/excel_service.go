@@ -181,8 +181,8 @@ func (s *ExcelService) createOverviewSheet(f *excelize.File, reportData *dto.Exc
 	}
 
 	// Auto-fit columns
-	f.SetColWidth(sheetName, "A", "A", 20)
-	f.SetColWidth(sheetName, "B", "B", 40)
+	f.SetColWidth(sheetName, "A", "A", 25)
+	f.SetColWidth(sheetName, "B", "B", 50)
 
 	return nil
 }
@@ -303,9 +303,27 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 
 	// Auto-fit columns
 	if len(dataSet.TableHeaders) > 0 {
-		for i := range dataSet.TableHeaders {
+		for i, header := range dataSet.TableHeaders {
 			col := s.indexToColumn(i)
-			f.SetColWidth(sheetName, col, col, 20)
+
+			// Find the longest content in this column
+			maxLen := len(header)
+			for _, row := range dataSet.TableData {
+				val := fmt.Sprintf("%v", row[header])
+				if len(val) > maxLen {
+					maxLen = len(val)
+				}
+			}
+
+			// Add padding, cap between 12 and 50
+			colWidth := float64(maxLen) + 4
+			if colWidth < 12 {
+				colWidth = 12
+			}
+			if colWidth > 50 {
+				colWidth = 50
+			}
+			f.SetColWidth(sheetName, col, col, colWidth)
 		}
 	}
 
@@ -385,7 +403,7 @@ func (s *ExcelService) addChartToSheet(f *excelize.File, sheetName string, chart
 
 	var width, height int
 	if belowTable {
-		width = 350
+		width = 480
 		height = 200
 	} else {
 		// existing dynamic calculation

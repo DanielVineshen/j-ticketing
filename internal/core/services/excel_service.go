@@ -99,12 +99,12 @@ func (s *ExcelService) createOverviewSheet(f *excelize.File, reportData *dto.Exc
 
 	// Title and header styling
 	titleStyle, _ := f.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true, Size: 16, Color: "#1f4e79", Family: "Calibri"},
+		Font:      &excelize.Font{Bold: true, Size: 16, Color: "#1f4e79", Family: "Liberation Sans"},
 		Alignment: &excelize.Alignment{Horizontal: "center"},
 	})
 
 	headerStyle, _ := f.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true, Size: 12, Color: "#ffffff", Family: "Calibri"},
+		Font:      &excelize.Font{Bold: true, Size: 12, Color: "#ffffff", Family: "Liberation Sans"},
 		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#4472c4"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center"},
 		Border: []excelize.Border{
@@ -217,12 +217,12 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 
 	// Styles
 	titleStyle, _ := f.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true, Size: 14, Color: "#1f4e79", Family: "Calibri"},
+		Font:      &excelize.Font{Bold: true, Size: 14, Color: "#1f4e79", Family: "Liberation Sans"},
 		Alignment: &excelize.Alignment{Horizontal: "center"},
 	})
 
 	headerStyle, _ := f.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true, Color: "#ffffff", Family: "Calibri"},
+		Font:      &excelize.Font{Bold: true, Color: "#ffffff", Family: "Liberation Sans"},
 		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#4472c4"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center"},
 		Border: []excelize.Border{

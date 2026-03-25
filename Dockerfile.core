@@ -59,5 +59,7 @@ ENV VIEWS_PATH=/app/pkg/views
 # Set environment variables for paths
 ENV PUBLIC_PATH=/app/pkg/public
 
+ENV LIBREOFFICE_PATH=/opt/libreoffice26.2/program/soffice
+
 # Run the binary
 CMD ["./core-server"]

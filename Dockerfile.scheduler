@@ -38,5 +38,7 @@ RUN apt-get update && apt-get install -y \
 # Copy the binary from the builder stage
 COPY --from=builder /app/scheduler-server .
 
+ENV LIBREOFFICE_PATH=/opt/libreoffice26.2/program/soffice
+
 # Run the binary
 CMD ["./scheduler-server"]

@@ -99,12 +99,12 @@ func (s *ExcelService) createOverviewSheet(f *excelize.File, reportData *dto.Exc
 
 	// Title and header styling
 	titleStyle, _ := f.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true, Size: 16, Color: "#1f4e79"},
+		Font:      &excelize.Font{Bold: true, Size: 16, Color: "#1f4e79", Family: "Calibri"},
 		Alignment: &excelize.Alignment{Horizontal: "center"},
 	})
 
 	headerStyle, _ := f.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true, Size: 12, Color: "#ffffff"},
+		Font:      &excelize.Font{Bold: true, Size: 12, Color: "#ffffff", Family: "Calibri"},
 		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#4472c4"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center"},
 		Border: []excelize.Border{
@@ -217,12 +217,12 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 
 	// Styles
 	titleStyle, _ := f.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true, Size: 14, Color: "#1f4e79"},
+		Font:      &excelize.Font{Bold: true, Size: 14, Color: "#1f4e79", Family: "Calibri"},
 		Alignment: &excelize.Alignment{Horizontal: "center"},
 	})
 
 	headerStyle, _ := f.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true, Color: "#ffffff"},
+		Font:      &excelize.Font{Bold: true, Color: "#ffffff", Family: "Calibri"},
 		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#4472c4"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center"},
 		Border: []excelize.Border{
@@ -576,14 +576,14 @@ func (s *ReportService) convertExcelToPDF(excelBytes []byte, title string) ([]by
 	log.Printf("Temp output dir: %s", tmpDir)
 
 	libreOfficePath := os.Getenv("LIBREOFFICE_PATH")
+	userProfileDir := "file:///" + filepath.ToSlash(filepath.Join(tmpDir, "libreoffice_profile"))
 	if libreOfficePath == "" {
 		libreOfficePath = "libreoffice"
+		// Give LibreOffice its own isolated profile dir per conversion.
+		// This prevents lock file conflicts on concurrent runs and fixes
+		// "source file could not be loaded" in containerized environments.
+		userProfileDir = fmt.Sprintf("file://%s/libreoffice_profile", tmpDir)
 	}
-
-	// Give LibreOffice its own isolated profile dir per conversion.
-	// This prevents lock file conflicts on concurrent runs and fixes
-	// "source file could not be loaded" in containerized environments.
-	userProfileDir := fmt.Sprintf("file://%s/libreoffice_profile", tmpDir)
 
 	cmd := exec.Command(libreOfficePath,
 		"--headless",

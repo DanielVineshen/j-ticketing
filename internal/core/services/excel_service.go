@@ -360,27 +360,54 @@ func (s *ExcelService) addChartToSheet(f *excelize.File, sheetName string, chart
 	// Add some padding for a nice look
 	dynamicHeight := (totalTableRows * 15) + 20 // 20px padding
 
-	// Set minimum and maximum bounds
-	minHeight := 200
-	maxHeight := 400
-	if dynamicHeight < minHeight {
-		dynamicHeight = minHeight
-	}
-	if dynamicHeight > maxHeight {
-		dynamicHeight = maxHeight
+	//// Set minimum and maximum bounds
+	//minHeight := 200
+	//maxHeight := 400
+	//if dynamicHeight < minHeight {
+	//	dynamicHeight = minHeight
+	//}
+	//if dynamicHeight > maxHeight {
+	//	dynamicHeight = maxHeight
+	//}
+	//
+	//// Set default dimensions
+	////width := 480            // Excel default width
+	//height := dynamicHeight // Use calculated height
+	//width := height * 2
+	//
+	//// Override with ChartConfig values if provided
+	//if chartConfig.Width > 0 {
+	//	width = chartConfig.Width
+	//}
+	//if chartConfig.Height > 0 {
+	//	height = chartConfig.Height // Manual override takes precedence
+	//}
+
+	var width, height int
+	if belowTable {
+		width = 350
+		height = 200
+	} else {
+		// existing dynamic calculation
+		dynamicHeight := (totalTableRows * 15) + 20
+		minHeight := 200
+		maxHeight := 400
+		if dynamicHeight < minHeight {
+			dynamicHeight = minHeight
+		}
+		if dynamicHeight > maxHeight {
+			dynamicHeight = maxHeight
+		}
+		height = dynamicHeight
+		width = height * 2
 	}
 
-	// Set default dimensions
-	//width := 480            // Excel default width
-	height := dynamicHeight // Use calculated height
-	width := height * 2
-
-	// Override with ChartConfig values if provided
+	// Manual override still takes precedence
 	if chartConfig.Width > 0 {
 		width = chartConfig.Width
 	}
 	if chartConfig.Height > 0 {
-		height = chartConfig.Height // Manual override takes precedence
+		height = chartConfig.Height
 	}
 
 	chart := &excelize.Chart{

@@ -242,7 +242,7 @@ func main() {
 		"version", "1.0.0")
 
 	if err := app.Listen(addr); err != nil {
-		slogger.Error("Error starting server", "error", err)
+		slogger.Error("Error starting server.", "error", err)
 		os.Exit(1)
 	}
 }

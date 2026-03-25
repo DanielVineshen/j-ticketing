@@ -584,6 +584,7 @@ func (s *ReportService) convertExcelToPDF(excelBytes []byte, title string) ([]by
 		// "source file could not be loaded" in containerized environments.
 		userProfileDir = fmt.Sprintf("file://%s/libreoffice_profile", tmpDir)
 	}
+	log.Printf("User profile dir: %s", userProfileDir)
 
 	cmd := exec.Command(libreOfficePath,
 		"--headless",

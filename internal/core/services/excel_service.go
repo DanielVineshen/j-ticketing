@@ -561,7 +561,7 @@ func (s *ReportService) convertExcelToPDF(excelBytes []byte, title string) ([]by
 	if err := os.MkdirAll(tmpDir, 0755); err != nil {
 		return nil, fmt.Errorf("failed to create temp dir: %w", err)
 	}
-	defer os.RemoveAll(tmpDir)
+	defer os.RemoveAll(tmpDir) // profile dir gets cleaned up automatically
 
 	safeTitle := strings.ReplaceAll(title, " ", "_")
 	safeTitle = strings.ReplaceAll(safeTitle, "/", "_")

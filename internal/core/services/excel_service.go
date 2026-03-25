@@ -181,8 +181,8 @@ func (s *ExcelService) createOverviewSheet(f *excelize.File, reportData *dto.Exc
 	}
 
 	// Auto-fit columns
-	f.SetColWidth(sheetName, "A", "A", 25)
-	f.SetColWidth(sheetName, "B", "B", 50)
+	f.SetColWidth(sheetName, "A", "A", 20)
+	f.SetColWidth(sheetName, "B", "B", 40)
 
 	return nil
 }
@@ -403,8 +403,25 @@ func (s *ExcelService) addChartToSheet(f *excelize.File, sheetName string, chart
 
 	var width, height int
 	if belowTable {
-		width = 480
-		height = 200
+		switch chartConfig.ChartType {
+		case "line":
+			width = 750
+			height = 400
+		case "bar":
+			if len(chartConfig.Data) > 10 {
+				width = 750
+				height = 400
+			} else {
+				width = 350
+				height = 220
+			}
+		case "pie":
+			width = 300
+			height = 300
+		default:
+			width = 400
+			height = 250
+		}
 	} else {
 		// existing dynamic calculation
 		dynamicHeight := (totalTableRows * 15) + 20

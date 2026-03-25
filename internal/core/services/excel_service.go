@@ -356,10 +356,10 @@ func (s *ExcelService) addChartToSheet(f *excelize.File, sheetName string, chart
 	// Table structure: 1 title row + 1 empty row + 1 header row + dataRows
 	totalTableRows := 1 + 1 + 1 + dataRows // 3 + dataRows
 
-	// Excel row height is typically 15 pixels per row
-	// Add some padding for a nice look
-	dynamicHeight := (totalTableRows * 15) + 20 // 20px padding
-
+	//// Excel row height is typically 15 pixels per row
+	//// Add some padding for a nice look
+	//dynamicHeight := (totalTableRows * 15) + 20 // 20px padding
+	//
 	//// Set minimum and maximum bounds
 	//minHeight := 200
 	//maxHeight := 400

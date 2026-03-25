@@ -27,6 +27,14 @@ func NewExcelService() *ExcelService {
 // GenerateExcelReport generates an Excel file from report data
 func (s *ExcelService) GenerateExcelReport(reportData *dto.ExcelReportData, belowTable bool) ([]byte, error) {
 	f := excelize.NewFile()
+
+	if err := f.SetDefaultFont("Liberation Sans"); err != nil {
+		log.Printf("Warning: Failed to set default font: %v", err)
+	}
+
+	defaultFont, err := f.GetDefaultFont()
+	log.Printf("Excelize default font: %s", defaultFont)
+
 	defer f.Close()
 
 	// Create overview sheet
@@ -196,8 +204,10 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 
 	// Set landscape orientation for better table readability
 	landscape := "landscape"
+	pageSize := 9 // A4, consistent on both platforms
 	err = f.SetPageLayout(sheetName, &excelize.PageLayoutOptions{
 		Orientation: &landscape,
+		Size:        &pageSize,
 	})
 	if err != nil {
 		return err
@@ -653,7 +663,7 @@ func (s *ReportService) convertExcelToPDF(excelBytes []byte, title string) ([]by
 		"--norestore",
 		"--nofirststartwizard",
 		fmt.Sprintf("-env:UserInstallation=%s", userProfileDir),
-		"--convert-to", "pdf",
+		"--convert-to", "pdf:calc_pdf_Export:EmbedStandardFonts=true",
 		"--outdir", tmpDir,
 		tmpXlsxPath,
 	)

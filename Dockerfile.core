@@ -16,38 +16,24 @@ RUN CGO_ENABLED=0 GOOS=linux go build -a -o core-server ./cmd/core
 FROM debian:bookworm-slim
 WORKDIR /app
 
-# Install LibreOffice core
+# Install LibreOffice 26.2.1 directly from official source
+RUN apt-get update && apt-get install -y wget && \
+    wget https://download.documentfoundation.org/libreoffice/stable/26.2.1/deb/x86_64/LibreOffice_26.2.1_Linux_x86-64_deb.tar.gz -O /tmp/libreoffice.tar.gz && \
+    tar -xzf /tmp/libreoffice.tar.gz -C /tmp && \
+    dpkg -i /tmp/LibreOffice_26.2.1*/DEBS/*.deb && \
+    rm -rf /tmp/libreoffice.tar.gz /tmp/LibreOffice_26.2.1* && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# Install font dependencies separately
 RUN apt-get update && apt-get install -y \
-    libreoffice \
-    libreoffice-calc \
-    libreoffice-writer \
-    libreoffice-core \
-    libreoffice-common \
     fonts-dejavu \
     fonts-liberation \
     fontconfig \
     default-jre \
-    --no-install-recommends \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install Microsoft fonts (Calibri, Arial, Times New Roman, etc.)
-RUN echo "deb http://deb.debian.org/debian bookworm contrib non-free" >> /etc/apt/sources.list && \
-    apt-get update && \
-    echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | debconf-set-selections && \
-    apt-get install -y ttf-mscorefonts-installer && \
-    fc-cache -f -v && \
-    apt-get clean
-
-RUN mkdir -p /root/.config/libreoffice/4/user && \
-    printf '<?xml version="1.0" encoding="UTF-8"?>\n\
-<oor:items xmlns:oor="http://openoffice.org/2001/registry">\n\
-  <item oor:path="/org.openoffice.Office.Common/Font/Substitution">\n\
-    <prop oor:name="Replacement" oor:op="fuse">\n\
-      <value>Calibri=Liberation Sans;Cambria=Liberation Serif</value>\n\
-    </prop>\n\
-  </item>\n\
-</oor:items>\n' > /root/.config/libreoffice/4/user/registrymodifications.xcu
+    --no-install-recommends && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
 
 # Copy the binary from the builder stage
 COPY --from=builder /app/core-server .

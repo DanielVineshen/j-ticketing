@@ -2,9 +2,10 @@
 package repositories
 
 import (
-	"gorm.io/gorm"
 	"j-ticketing/internal/db/models"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 // ReportAttachmentRepository interface
@@ -17,6 +18,7 @@ type ReportAttachmentRepository interface {
 	FindByReportAndType(reportId uint, attachmentType string) ([]models.ReportAttachment, error)
 	FindPendingEmails(cutoffTime time.Time) ([]models.ReportAttachment, error)
 	Update(attachment *models.ReportAttachment) error
+	FindByReportAndDateRange(reportId uint, startDate string, endDate string) ([]*models.ReportAttachment, error)
 }
 
 // ReportAttachmentRepositoryImpl implements ReportAttachmentRepository
@@ -88,4 +90,18 @@ func (r *ReportAttachmentRepositoryImpl) FindPendingEmails(cutoffTime time.Time)
 // Update updates a report attachment
 func (r *ReportAttachmentRepositoryImpl) Update(attachment *models.ReportAttachment) error {
 	return r.db.Save(attachment).Error
+}
+
+// FindByReportAndDateRange finds attachments for a report matching a date range
+// Uses attachment_name since generated_date only stores the generation date, not the data range
+func (r *ReportAttachmentRepositoryImpl) FindByReportAndDateRange(reportId uint, startDate string, endDate string) ([]*models.ReportAttachment, error) {
+	var attachments []*models.ReportAttachment
+	// Filename pattern: "ReportTitle_timestamp_startDate_to_endDate_randomStr.xlsx"
+	pattern := "%" + startDate + "_to_" + endDate + "%"
+	err := r.db.Where(
+		"report_id = ? AND attachment_name LIKE ?",
+		reportId,
+		pattern,
+	).Find(&attachments).Error
+	return attachments, err
 }

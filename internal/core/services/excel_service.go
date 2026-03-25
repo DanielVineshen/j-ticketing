@@ -557,14 +557,12 @@ func (s *ExcelService) getColumn(startColumn string, offset int) string {
 }
 
 func (s *ReportService) convertExcelToPDF(excelBytes []byte, title string) ([]byte, error) {
-	// Use os.TempDir() instead of hardcoded /tmp (works on both Windows and Linux)
 	tmpDir := filepath.Join(os.TempDir(), fmt.Sprintf("libreoffice_%s", s.generateRandomString(8)))
 	if err := os.MkdirAll(tmpDir, 0755); err != nil {
 		return nil, fmt.Errorf("failed to create temp dir: %w", err)
 	}
 	defer os.RemoveAll(tmpDir)
 
-	// Sanitize title for filename (remove special characters)
 	safeTitle := strings.ReplaceAll(title, " ", "_")
 	safeTitle = strings.ReplaceAll(safeTitle, "/", "_")
 	safeTitle = strings.ReplaceAll(safeTitle, "\\", "_")
@@ -574,7 +572,6 @@ func (s *ReportService) convertExcelToPDF(excelBytes []byte, title string) ([]by
 		return nil, fmt.Errorf("failed to write temp excel file: %w", err)
 	}
 
-	// Log paths for debugging
 	log.Printf("Temp xlsx path: %s", tmpXlsxPath)
 	log.Printf("Temp output dir: %s", tmpDir)
 
@@ -583,34 +580,34 @@ func (s *ReportService) convertExcelToPDF(excelBytes []byte, title string) ([]by
 		libreOfficePath = "libreoffice"
 	}
 
+	// Give LibreOffice its own isolated profile dir per conversion.
+	// This prevents lock file conflicts on concurrent runs and fixes
+	// "source file could not be loaded" in containerized environments.
+	userProfileDir := fmt.Sprintf("file://%s/libreoffice_profile", tmpDir)
+
 	cmd := exec.Command(libreOfficePath,
 		"--headless",
+		"--norestore",
+		"--nofirststartwizard",
+		fmt.Sprintf("-env:UserInstallation=%s", userProfileDir),
 		"--convert-to", "pdf",
 		"--outdir", tmpDir,
 		tmpXlsxPath,
 	)
 
-	// Only set HOME for Linux/K8s, skip on Windows
-	if os.Getenv("GOOS") != "windows" {
-		cmd.Env = append(os.Environ(), "HOME=/tmp")
-	} else {
-		cmd.Env = os.Environ()
-	}
+	cmd.Env = os.Environ()
 
 	output, err := cmd.CombinedOutput()
+	log.Printf("LibreOffice output: %s", string(output))
 	if err != nil {
 		return nil, fmt.Errorf("LibreOffice conversion failed: %w, output: %s", err, string(output))
 	}
 
-	log.Printf("LibreOffice output: %s", string(output))
-
-	// Read converted PDF
 	pdfPath := filepath.Join(tmpDir, fmt.Sprintf("%s.pdf", safeTitle))
 	pdfBytes, err := os.ReadFile(pdfPath)
 	if err != nil {
-		// List files in tmpDir to debug what was actually generated
 		files, _ := os.ReadDir(tmpDir)
-		fileNames := make([]string, 0)
+		fileNames := make([]string, 0, len(files))
 		for _, f := range files {
 			fileNames = append(fileNames, f.Name())
 		}

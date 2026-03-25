@@ -255,36 +255,89 @@ func (s *ReportProcessingService) getQuarter(t time.Time) int {
 	return (month-1)/3 + 1
 }
 
+// The decision tree on each 30-min run is now:
+// Attachments exist for this date range?
+// ├── No                    → GenerateReport()
+// └── Yes
+//    ├── All email sent?
+//    │   └── Yes           → updateLastDateSent() only, done
+//    └── Not all sent
+//        ├── All files on disk?
+//        │   ├── Yes       → skip GenerateReport(), retry email only
+//        │   └── No        → regenerate everything (files were deleted)
+
 // generateAndSendReport generates and sends a report, then updates the last_date_sent
 func (s *ReportProcessingService) generateAndSendReport(report *models.Report, currentTime time.Time) error {
 	log.Printf("Generating and sending report %d (%s) - %s", report.ReportId, report.Title, report.Frequency)
 
-	// Calculate date range based on frequency
 	startDate, endDate := s.calculateDateRange(report.Frequency, currentTime)
 
-	// Generate the report
-	generateReq := &dto.GenerateReportRequest{
-		ReportId:  report.ReportId,
-		StartDate: startDate,
-		EndDate:   endDate,
-		Formats:   []string{"xlsx", "csv", "pdf"},
-	}
-
-	attachments, err := s.reportService.GenerateReport(generateReq)
+	// Check if attachments already exist for this report + date range
+	// to avoid duplicate file generation on retries
+	existingAttachments, err := s.reportAttachmentRepo.FindByReportAndDateRange(report.ReportId, startDate, endDate)
 	if err != nil {
-		return fmt.Errorf("failed to generate report: %w", err)
+		// Non-fatal — log and fall through to regenerate
+		log.Printf("Warning: Failed to check existing attachments for report %d, will regenerate: %v", report.ReportId, err)
 	}
 
-	// Send email with all attachments if configured
+	var attachments []*models.ReportAttachment
+
+	if len(existingAttachments) > 0 {
+		allSent := true
+		for _, att := range existingAttachments {
+			if !att.IsEmailSent {
+				allSent = false
+				break
+			}
+		}
+
+		if allSent {
+			// Files exist and email already sent — just patch last_date_sent if it was missed
+			log.Printf("Report %d already fully processed for %s to %s, updating last_date_sent only",
+				report.ReportId, startDate, endDate)
+			return s.updateLastDateSent(report, currentTime)
+		}
+
+		// Files exist but email not yet sent — check they're still on disk before reusing
+		allFilesExist := true
+		for _, att := range existingAttachments {
+			if _, err := os.Stat(att.AttachmentPath); os.IsNotExist(err) {
+				log.Printf("Warning: File missing for attachment %d (%s), will regenerate all",
+					att.ReportAttachmentId, att.AttachmentPath)
+				allFilesExist = false
+				break
+			}
+		}
+
+		if allFilesExist {
+			log.Printf("Report %d has existing attachments for %s to %s but email not sent — retrying email only",
+				report.ReportId, startDate, endDate)
+			attachments = existingAttachments
+		}
+		// If files are missing, attachments stays nil and falls through to regenerate below
+	}
+
+	if attachments == nil {
+		generateReq := &dto.GenerateReportRequest{
+			ReportId:  report.ReportId,
+			StartDate: startDate,
+			EndDate:   endDate,
+			Formats:   []string{"xlsx", "csv", "pdf"},
+		}
+		attachments, err = s.reportService.GenerateReport(generateReq)
+		if err != nil {
+			return fmt.Errorf("failed to generate report: %w", err)
+		}
+	}
+
+	// Send email if configured
 	if report.EmailTo != "" {
 		err := s.sendReportEmail(report, attachments, startDate, endDate)
 		if err != nil {
 			log.Printf("Warning: Failed to send report email to %s: %v", report.EmailTo, err)
-			// Don't return error here - the report was successfully generated
-			// The email retry scheduler will pick it up later
+			// Don't return — email retry scheduler will pick it up
 		} else {
 			log.Printf("Successfully sent report email to %s", report.EmailTo)
-			// Mark all attachments as sent
 			for _, attachment := range attachments {
 				if err := s.markEmailAsSent(attachment.ReportAttachmentId); err != nil {
 					log.Printf("Warning: Failed to mark email as sent for attachment %d: %v", attachment.ReportAttachmentId, err)
@@ -293,18 +346,15 @@ func (s *ReportProcessingService) generateAndSendReport(report *models.Report, c
 		}
 	}
 
-	// Update last_date_sent in the database
 	if err := s.updateLastDateSent(report, currentTime); err != nil {
 		log.Printf("Warning: Failed to update last_date_sent for report %d: %v", report.ReportId, err)
-		// Don't return error here - the report was successfully sent
 	}
 
-	// Log all generated attachment IDs
 	attachmentIDs := make([]string, 0, len(attachments))
 	for _, att := range attachments {
 		attachmentIDs = append(attachmentIDs, strconv.Itoa(int(att.ReportAttachmentId)))
 	}
-	log.Printf("Successfully generated and sent report %d. Attachment IDs: %s", report.ReportId, strings.Join(attachmentIDs, ", "))
+	log.Printf("Successfully processed report %d. Attachment IDs: %s", report.ReportId, strings.Join(attachmentIDs, ", "))
 
 	return nil
 }

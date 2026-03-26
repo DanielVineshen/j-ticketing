@@ -512,7 +512,7 @@ func (s *ExcelService) addChartToSheet(f *excelize.File, sheetName string, chart
 		ShowBlanksAs: "zero",
 		Dimension: excelize.ChartDimension{
 			Width:  uint(width),
-			Height: uint(height), // Dynamic height
+			Height: uint(height),
 		},
 	}
 

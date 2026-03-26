@@ -318,8 +318,7 @@ func (s *ReportService) addTotalRevenueData(reportData *dto.ExcelReportData, sta
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: startDate},
-		{Key: "End Date", Value: endDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 		{Key: "Total Revenue", Value: fmt.Sprintf("RM %.2f", data.SumTotalRevenue)},
 	}
 
@@ -369,8 +368,7 @@ func (s *ReportService) addTotalOrdersData(reportData *dto.ExcelReportData, star
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: startDate},
-		{Key: "End Date", Value: endDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 		{Key: "Total Orders", Value: data.SumTotalOrders},
 	}
 
@@ -420,8 +418,7 @@ func (s *ReportService) addAvgOrderValueData(reportData *dto.ExcelReportData, st
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: startDate},
-		{Key: "End Date", Value: endDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 		{Key: "Average Order Value", Value: fmt.Sprintf("RM %.2f", data.TotalAvgOrderValue)},
 	}
 
@@ -471,8 +468,7 @@ func (s *ReportService) addTopSalesProductData(reportData *dto.ExcelReportData, 
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: startDate},
-		{Key: "End Date", Value: endDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 		{Key: "Top Product", Value: data.TopSaleProduct.TicketGroupName},
 		{Key: "Top Product Orders", Value: data.TopSaleProduct.SumTotalOrders},
 	}
@@ -843,8 +839,7 @@ func (s *ReportService) addNewMemberRateData(reportData *dto.ExcelReportData, st
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: startDate},
-		{Key: "End Date", Value: endDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 		{Key: "New Member Percentage", Value: fmt.Sprintf("%.2f%%", data.NewMemberPercentage)},
 		{Key: "Total Members (All Time)", Value: data.SumTotalMembers},
 	}
@@ -901,8 +896,7 @@ func (s *ReportService) addNewMembersVsChurnData(reportData *dto.ExcelReportData
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: startDate},
-		{Key: "End Date", Value: endDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 		{Key: "Total New Members", Value: data.SumTotalNewMembers},
 		{Key: "Total Churned Members", Value: data.SumTotalChurnedMembers},
 		{Key: "Net Growth", Value: data.SumTotalNetGrowth},
@@ -957,8 +951,7 @@ func (s *ReportService) addTotalMembersGrowthData(reportData *dto.ExcelReportDat
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: startDate},
-		{Key: "End Date", Value: endDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 		{Key: "Current Period Members", Value: data.CurrentPeriodMembers},
 		{Key: "Previous Period Members", Value: data.PreviousPeriodMembers},
 		{Key: "Growth Percentage", Value: fmt.Sprintf("%.2f%%", data.GrowthPercentage)},
@@ -1540,8 +1533,7 @@ func (s *ReportService) addTotalUniqueVisitorsData(reportData *dto.ExcelReportDa
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: startDate},
-		{Key: "End Date", Value: endDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 		{Key: "Total Unique Visitors", Value: data.SumTotalUniqueVisitors},
 	}
 
@@ -1591,8 +1583,7 @@ func (s *ReportService) addPeakTimeAnalysisData(reportData *dto.ExcelReportData,
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: startDate},
-		{Key: "End Date", Value: endDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 		{Key: "Peak Time", Value: data.PeakTime},
 	}
 
@@ -1642,8 +1633,7 @@ func (s *ReportService) addPeakDayAnalysisData(reportData *dto.ExcelReportData, 
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: startDate},
-		{Key: "End Date", Value: endDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 		{Key: "Peak Day", Value: data.PeakDay},
 	}
 
@@ -1693,8 +1683,7 @@ func (s *ReportService) addAverageSessionDurationData(reportData *dto.ExcelRepor
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: startDate},
-		{Key: "End Date", Value: endDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 		{Key: "Overall Average Duration", Value: data.SumAverageDuration},
 	}
 
@@ -1744,8 +1733,7 @@ func (s *ReportService) addNewVsReturningOnlineVisitorsData(reportData *dto.Exce
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: startDate},
-		{Key: "End Date", Value: endDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 	}
 
 	tableHeaders := []string{"Date", "New Visitors", "Returning Visitors", "Total Visitors"}

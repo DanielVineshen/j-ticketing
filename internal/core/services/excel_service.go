@@ -202,9 +202,8 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 		return err
 	}
 
-	// Set landscape orientation for better table readability
 	landscape := "landscape"
-	pageSize := 9 // A4, consistent on both platforms
+	pageSize := 9
 	err = f.SetPageLayout(sheetName, &excelize.PageLayoutOptions{
 		Orientation: &landscape,
 		Size:        &pageSize,
@@ -225,7 +224,6 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 		return err
 	}
 
-	// Styles
 	titleStyle, _ := f.NewStyle(&excelize.Style{
 		Font:      &excelize.Font{Bold: true, Size: 14, Color: "#1f4e79", Family: "Liberation Sans"},
 		Alignment: &excelize.Alignment{Horizontal: "center"},
@@ -252,14 +250,12 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 		},
 	})
 
-	// Set title
 	f.SetCellValue(sheetName, "A1", dataSet.Title)
 	f.SetCellStyle(sheetName, "A1", "A1", titleStyle)
 	f.MergeCell(sheetName, "A1", "C1")
 
 	currentRow := 3
 
-	// Handle summary data in fixed order
 	if len(dataSet.SummaryData) > 0 {
 		for _, item := range dataSet.SummaryData {
 			if err := f.SetCellValue(sheetName, fmt.Sprintf("A%d", currentRow), item.Key); err != nil {
@@ -270,14 +266,14 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 			}
 			currentRow++
 		}
-		currentRow += 2 // Add spacing after summary
+		currentRow += 2
 	}
 
-	// Handle table data with explicit column order
+	chartLabelCol := "" // will be set if we write hidden chart data
+
 	if len(dataSet.TableData) > 0 {
 		headers := dataSet.TableHeaders
 		if len(headers) == 0 {
-			// Fallback to first row keys if no explicit headers
 			for key := range dataSet.TableData[0] {
 				headers = append(headers, key)
 			}
@@ -285,14 +281,12 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 
 		row := currentRow
 
-		// Write headers in specified order
 		for i, header := range headers {
 			col := s.indexToColumn(i)
 			f.SetCellValue(sheetName, col+strconv.Itoa(row), header)
 			f.SetCellStyle(sheetName, col+strconv.Itoa(row), col+strconv.Itoa(row), headerStyle)
 		}
 
-		// Write data using header order
 		for _, rowData := range dataSet.TableData {
 			row++
 			for i, header := range headers {
@@ -303,20 +297,47 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 			}
 		}
 
-		// Add chart if configured
+		// Write hidden chart data columns (shortened labels + values)
+		// These sit 2 columns to the right of the table, hidden from view
+		if dataSet.ChartConfig != nil && len(dataSet.ChartConfig.Data) > 0 {
+			xKey := dataSet.ChartConfig.XAxis
+			yKey := dataSet.ChartConfig.YAxis
+
+			// Hidden columns start 2 after the last table column
+			hiddenLabelColIdx := len(headers) + 2
+			hiddenValueColIdx := len(headers) + 3
+			hiddenLabelCol := s.indexToColumn(hiddenLabelColIdx)
+			hiddenValueCol := s.indexToColumn(hiddenValueColIdx)
+			chartLabelCol = hiddenLabelCol
+
+			// Write header row for hidden cols (needed for series Name reference)
+			f.SetCellValue(sheetName, fmt.Sprintf("%s%d", hiddenLabelCol, currentRow), xKey)
+			f.SetCellValue(sheetName, fmt.Sprintf("%s%d", hiddenValueCol, currentRow), yKey)
+
+			// Write data rows
+			for i, chartRow := range dataSet.ChartConfig.Data {
+				labelCell := fmt.Sprintf("%s%d", hiddenLabelCol, currentRow+1+i)
+				valueCell := fmt.Sprintf("%s%d", hiddenValueCol, currentRow+1+i)
+				f.SetCellValue(sheetName, labelCell, chartRow[xKey])
+				f.SetCellValue(sheetName, valueCell, chartRow[yKey])
+			}
+
+			// Hide the columns so they don't show in xlsx view
+			f.SetColVisible(sheetName, hiddenLabelCol, false)
+			f.SetColVisible(sheetName, hiddenValueCol, false)
+		}
+
 		if dataSet.ChartConfig != nil {
-			if err := s.addChartToSheet(f, sheetName, dataSet.ChartConfig, len(dataSet.TableData), currentRow, len(dataSet.TableHeaders), belowTable); err != nil {
+			if err := s.addChartToSheet(f, sheetName, dataSet.ChartConfig, len(dataSet.TableData), currentRow, len(dataSet.TableHeaders), belowTable, chartLabelCol); err != nil {
 				fmt.Printf("Warning: Failed to add chart to sheet %s: %v\n", sheetName, err)
 			}
 		}
 	}
 
-	// Auto-fit columns
+	// Auto-fit columns (only visible table columns)
 	if len(dataSet.TableHeaders) > 0 {
 		for i, header := range dataSet.TableHeaders {
 			col := s.indexToColumn(i)
-
-			// Find the longest content in this column
 			maxLen := len(header)
 			for _, row := range dataSet.TableData {
 				val := fmt.Sprintf("%v", row[header])
@@ -324,8 +345,6 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 					maxLen = len(val)
 				}
 			}
-
-			// Add padding, cap between 12 and 50
 			colWidth := float64(maxLen) + 4
 			if colWidth < 12 {
 				colWidth = 12
@@ -341,7 +360,7 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 }
 
 // addChartToSheet adds a chart to the specified sheet
-func (s *ExcelService) addChartToSheet(f *excelize.File, sheetName string, chartConfig *dto.ChartConfig, dataRows, startRow, tableHeadersLen int, belowTable bool) error {
+func (s *ExcelService) addChartToSheet(f *excelize.File, sheetName string, chartConfig *dto.ChartConfig, dataRows, startRow, tableHeadersLen int, belowTable bool, chartLabelCol string) error {
 	var chartType excelize.ChartType
 	switch chartConfig.ChartType {
 	case "bar":
@@ -356,26 +375,37 @@ func (s *ExcelService) addChartToSheet(f *excelize.File, sheetName string, chart
 
 	var series []excelize.ChartSeries
 
-	// Special handling for New vs Returning Visitors line chart
+	// Determine which columns to use for categories and values
+	// If chartLabelCol is set, use hidden columns (shortened dates)
+	// Otherwise fall back to main table columns A and B
+	labelCol := "A"
+	valueCol := "B"
+	if chartLabelCol != "" {
+		labelCol = chartLabelCol
+		valueCol = s.indexToColumn(s.columnLetterToIndex(chartLabelCol) + 1)
+	}
+
 	if chartConfig.ChartType == "line" && strings.Contains(strings.ToLower(chartConfig.SeriesName), "new vs returning") {
+		// Multi-series: New vs Returning — value cols are B and C of hidden range
+		returningCol := s.indexToColumn(s.columnLetterToIndex(valueCol) + 1)
 		series = []excelize.ChartSeries{
 			{
-				Name:       fmt.Sprintf("%s!$B$%d", sheetName, startRow),
-				Categories: fmt.Sprintf("%s!$A$%d:$A$%d", sheetName, startRow+1, startRow+dataRows),
-				Values:     fmt.Sprintf("%s!$B$%d:$B$%d", sheetName, startRow+1, startRow+dataRows),
+				Name:       "New",
+				Categories: fmt.Sprintf("%s!$%s$%d:$%s$%d", sheetName, labelCol, startRow+1, labelCol, startRow+dataRows),
+				Values:     fmt.Sprintf("%s!$%s$%d:$%s$%d", sheetName, valueCol, startRow+1, valueCol, startRow+dataRows),
 			},
 			{
-				Name:       fmt.Sprintf("%s!$C$%d", sheetName, startRow),
-				Categories: fmt.Sprintf("%s!$A$%d:$A$%d", sheetName, startRow+1, startRow+dataRows),
-				Values:     fmt.Sprintf("%s!$C$%d:$C$%d", sheetName, startRow+1, startRow+dataRows),
+				Name:       "Returning",
+				Categories: fmt.Sprintf("%s!$%s$%d:$%s$%d", sheetName, labelCol, startRow+1, labelCol, startRow+dataRows),
+				Values:     fmt.Sprintf("%s!$%s$%d:$%s$%d", sheetName, returningCol, startRow+1, returningCol, startRow+dataRows),
 			},
 		}
 	} else {
 		series = []excelize.ChartSeries{
 			{
-				Name:       fmt.Sprintf("%s!$A$%d", sheetName, startRow),
-				Categories: fmt.Sprintf("%s!$A$%d:$A$%d", sheetName, startRow+1, startRow+dataRows),
-				Values:     fmt.Sprintf("%s!$B$%d:$B$%d", sheetName, startRow+1, startRow+dataRows),
+				Name:       chartConfig.SeriesName,
+				Categories: fmt.Sprintf("%s!$%s$%d:$%s$%d", sheetName, labelCol, startRow+1, labelCol, startRow+dataRows),
+				Values:     fmt.Sprintf("%s!$%s$%d:$%s$%d", sheetName, valueCol, startRow+1, valueCol, startRow+dataRows),
 			},
 		}
 	}
@@ -458,6 +488,20 @@ func (s *ExcelService) addChartToSheet(f *excelize.File, sheetName string, chart
 	chart := &excelize.Chart{
 		Type:   chartType,
 		Series: series,
+		XAxis: excelize.ChartAxis{
+			Font: excelize.Font{
+				Color:  "#000000",
+				Family: "Liberation Sans",
+				Size:   9,
+			},
+		},
+		YAxis: excelize.ChartAxis{
+			Font: excelize.Font{
+				Color:  "#000000",
+				Family: "Liberation Sans",
+				Size:   9,
+			},
+		},
 		PlotArea: excelize.ChartPlotArea{
 			ShowCatName:     false,
 			ShowLeaderLines: false,
@@ -470,6 +514,19 @@ func (s *ExcelService) addChartToSheet(f *excelize.File, sheetName string, chart
 			Width:  uint(width),
 			Height: uint(height), // Dynamic height
 		},
+	}
+
+	// Only add legend for charts that need it
+	if chartConfig.ChartType == "pie" || strings.Contains(strings.ToLower(chartConfig.SeriesName), "new vs returning") {
+		chart.Legend = excelize.ChartLegend{
+			Position:      "bottom",
+			ShowLegendKey: false,
+		}
+	} else {
+		chart.Legend = excelize.ChartLegend{
+			Position:      "none",
+			ShowLegendKey: false,
+		}
 	}
 
 	// Place chart based on belowTable flag

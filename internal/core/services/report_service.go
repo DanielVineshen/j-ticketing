@@ -51,6 +51,15 @@ func NewReportService(
 	}
 }
 
+// Shorten date for chart display: "2026-02-24" -> "02-24"
+func shortDate(date string) string {
+	parts := strings.Split(date, "-")
+	if len(parts) == 3 {
+		return parts[1] + "-" + parts[2]
+	}
+	return date
+}
+
 func (s *ReportService) validateFrequencyForType(reportType, frequency string) error {
 	switch reportType {
 	case "online_visitors":
@@ -327,7 +336,7 @@ func (s *ReportService) addTotalRevenueData(reportData *dto.ExcelReportData, sta
 		})
 
 		chartData = append(chartData, map[string]interface{}{
-			"Date":    daily.Date,
+			"Date":    shortDate(daily.Date),
 			"Revenue": daily.TotalRevenue,
 		})
 	}
@@ -378,7 +387,7 @@ func (s *ReportService) addTotalOrdersData(reportData *dto.ExcelReportData, star
 		})
 
 		chartData = append(chartData, map[string]interface{}{
-			"Date":   daily.Date,
+			"Date":   shortDate(daily.Date),
 			"Orders": daily.TotalOrders,
 		})
 	}
@@ -429,7 +438,7 @@ func (s *ReportService) addAvgOrderValueData(reportData *dto.ExcelReportData, st
 		})
 
 		chartData = append(chartData, map[string]interface{}{
-			"Date":  daily.Date,
+			"Date":  shortDate(daily.Date),
 			"Value": daily.AvgOrderValue,
 		})
 	}
@@ -483,12 +492,12 @@ func (s *ReportService) addTopSalesProductData(reportData *dto.ExcelReportData, 
 		})
 
 		// Only include in chart if there are sales
-		if product.TotalQuantity > 0 {
-			chartData = append(chartData, map[string]interface{}{
-				"Product":  product.TicketGroupName,
-				"Quantity": product.TotalQuantity,
-			})
-		}
+		//if product.TotalQuantity > 0 {
+		//	chartData = append(chartData, map[string]interface{}{
+		//		"Product":  product.TicketGroupName,
+		//		"Quantity": product.TotalQuantity,
+		//	})
+		//}
 	}
 
 	dataSet := dto.ExcelDataSet{
@@ -532,12 +541,12 @@ func (s *ReportService) addSalesByAttractionData(reportData *dto.ExcelReportData
 		})
 
 		// Only include in chart if there are sales
-		if attraction.TotalOrders > 0 {
-			chartData = append(chartData, map[string]interface{}{
-				"Attraction": attraction.TicketGroupName,
-				"Orders":     attraction.TotalOrders,
-			})
-		}
+		//if attraction.TotalOrders > 0 {
+		//	chartData = append(chartData, map[string]interface{}{
+		//		"Attraction": attraction.TicketGroupName,
+		//		"Orders":     attraction.TotalOrders,
+		//	})
+		//}
 	}
 
 	dataSet := dto.ExcelDataSet{
@@ -578,29 +587,29 @@ func (s *ReportService) addSalesByProductData(reportData *dto.ExcelReportData, s
 		})
 
 		// Only include in chart if there are sales
-		if attraction.TotalQuantity > 0 {
-			chartData = append(chartData, map[string]interface{}{
-				"Ticket": fmt.Sprintf("%s - %s", attraction.TicketGroup, attraction.TicketVariantName),
-				"Orders": attraction.TotalQuantity,
-			})
-		}
+		//if attraction.TotalQuantity > 0 {
+		//	chartData = append(chartData, map[string]interface{}{
+		//		"Ticket": fmt.Sprintf("%s - %s", attraction.TicketGroup, attraction.TicketVariantName),
+		//		"Orders": attraction.TotalQuantity,
+		//	})
+		//}
 	}
 
-	if len(tableData) == 0 {
-		tableData = append(tableData, map[string]interface{}{
-			"Ticket":           "",
-			"Total Orders":     "",
-			"Total Revenue":    "",
-			"Sales Percentage": "",
-		})
-	}
-
-	if len(chartData) == 0 {
-		chartData = append(chartData, map[string]interface{}{
-			"Ticket": "No Data",
-			"Orders": 0,
-		})
-	}
+	//if len(tableData) == 0 {
+	//	tableData = append(tableData, map[string]interface{}{
+	//		"Ticket":           "",
+	//		"Total Orders":     "",
+	//		"Total Revenue":    "",
+	//		"Sales Percentage": "",
+	//	})
+	//}
+	//
+	//if len(chartData) == 0 {
+	//	chartData = append(chartData, map[string]interface{}{
+	//		"Ticket": "No Data",
+	//		"Orders": 0,
+	//	})
+	//}
 
 	dataSet := dto.ExcelDataSet{
 		Title:        "Sales by Product",
@@ -640,12 +649,12 @@ func (s *ReportService) addSalesByAgeGroupData(reportData *dto.ExcelReportData, 
 		})
 
 		// Only include in chart if there are sales
-		if ageGroup.TotalOrders > 0 {
-			chartData = append(chartData, map[string]interface{}{
-				"AgeGroup": ageGroup.AgeGroup,
-				"Revenue":  ageGroup.TotalRevenue,
-			})
-		}
+		//if ageGroup.TotalOrders > 0 {
+		//	chartData = append(chartData, map[string]interface{}{
+		//		"AgeGroup": ageGroup.AgeGroup,
+		//		"Revenue":  ageGroup.TotalRevenue,
+		//	})
+		//}
 	}
 
 	dataSet := dto.ExcelDataSet{
@@ -691,21 +700,21 @@ func (s *ReportService) addSalesByPaymentMethodData(reportData *dto.ExcelReportD
 		})
 	}
 
-	if len(tableData) == 0 {
-		tableData = append(tableData, map[string]interface{}{
-			"Ticket":           "",
-			"Total Orders":     "",
-			"Total Revenue":    "",
-			"Sales Percentage": "",
-		})
-	}
-
-	if len(chartData) == 0 {
-		chartData = append(chartData, map[string]interface{}{
-			"PaymentMethod": "No Data",
-			"Orders":        0,
-		})
-	}
+	//if len(tableData) == 0 {
+	//	tableData = append(tableData, map[string]interface{}{
+	//		"Ticket":           "",
+	//		"Total Orders":     "",
+	//		"Total Revenue":    "",
+	//		"Sales Percentage": "",
+	//	})
+	//}
+	//
+	//if len(chartData) == 0 {
+	//	chartData = append(chartData, map[string]interface{}{
+	//		"PaymentMethod": "No Data",
+	//		"Orders":        0,
+	//	})
+	//}
 
 	dataSet := dto.ExcelDataSet{
 		Title:        "Sales by Payment Method",
@@ -858,7 +867,7 @@ func (s *ReportService) addNewMemberRateData(reportData *dto.ExcelReportData, st
 		})
 
 		chartData = append(chartData, map[string]interface{}{
-			"Date":    daily.Date,
+			"Date":    shortDate(daily.Date),
 			"Members": daily.TotalNewMembers,
 		})
 	}
@@ -913,7 +922,7 @@ func (s *ReportService) addNewMembersVsChurnData(reportData *dto.ExcelReportData
 		})
 
 		chartData = append(chartData, map[string]interface{}{
-			"Date":            daily.Date,
+			"Date":            shortDate(daily.Date),
 			"New Members":     daily.TotalNewMembers,
 			"Churned Members": daily.TotalChurnedMembers,
 			"Net Growth":      daily.NetGrowth,
@@ -967,7 +976,7 @@ func (s *ReportService) addTotalMembersGrowthData(reportData *dto.ExcelReportDat
 		})
 
 		chartData = append(chartData, map[string]interface{}{
-			"Date":    daily.Date,
+			"Date":    shortDate(daily.Date),
 			"Members": daily.CumulativeMembers,
 		})
 	}
@@ -1012,12 +1021,12 @@ func (s *ReportService) addMembersByAgeGroupData(reportData *dto.ExcelReportData
 		})
 
 		// Only include in chart if there are members
-		if ageGroup.TotalMembers > 0 {
-			chartData = append(chartData, map[string]interface{}{
-				"AgeGroup": ageGroup.AgeGroup,
-				"Members":  ageGroup.TotalMembers,
-			})
-		}
+		//if ageGroup.TotalMembers > 0 {
+		//	chartData = append(chartData, map[string]interface{}{
+		//		"AgeGroup": ageGroup.AgeGroup,
+		//		"Members":  ageGroup.TotalMembers,
+		//	})
+		//}
 	}
 
 	dataSet := dto.ExcelDataSet{
@@ -1064,12 +1073,12 @@ func (s *ReportService) addMembersByNationalityData(reportData *dto.ExcelReportD
 		})
 
 		// Only include in chart if there are members
-		if nationality.TotalMembers > 0 {
-			chartData = append(chartData, map[string]interface{}{
-				"Nationality": nationality.Nationality,
-				"Members":     nationality.TotalMembers,
-			})
-		}
+		//if nationality.TotalMembers > 0 {
+		//	chartData = append(chartData, map[string]interface{}{
+		//		"Nationality": nationality.Nationality,
+		//		"Members":     nationality.TotalMembers,
+		//	})
+		//}
 	}
 
 	dataSet := dto.ExcelDataSet{
@@ -1185,8 +1194,8 @@ func (s *ReportService) addTotalOnsiteVisitorsData(reportData *dto.ExcelReportDa
 	chartData := make([]map[string]interface{}, 0, len(data.DailyData))
 	for _, daily := range data.DailyData {
 		chartData = append(chartData, map[string]interface{}{
-			"Date":  daily.Date,  // X-axis
-			"Count": daily.Count, // Y-axis
+			"Date":  shortDate(daily.Date), // X-axis
+			"Count": daily.Count,           // Y-axis
 		})
 	}
 
@@ -1247,7 +1256,7 @@ func (s *ReportService) addNewVsReturningVisitorsData(reportData *dto.ExcelRepor
 
 		// Chart data needs both series
 		chartData = append(chartData, map[string]interface{}{
-			"Date":               daily.Date,
+			"Date":               shortDate(daily.Date),
 			"New Visitors":       daily.NewCount,
 			"Returning Visitors": daily.ReturningCount,
 		})
@@ -1343,12 +1352,13 @@ func (s *ReportService) addVisitorsByAttractionData(reportData *dto.ExcelReportD
 			"Percentage":     fmt.Sprintf("%.2f%%", attraction.Percentage),
 		})
 
-		if attraction.TotalVisitors > 0 { // Only include in chart if has visitors
-			chartData = append(chartData, map[string]interface{}{
-				"Attraction": attraction.TicketGroupName,
-				"Visitors":   attraction.TotalVisitors,
-			})
-		}
+		// Only include in chart if there are visitors
+		//if attraction.TotalVisitors > 0 {
+		//	chartData = append(chartData, map[string]interface{}{
+		//		"Attraction": attraction.TicketGroupName,
+		//		"Visitors":   attraction.TotalVisitors,
+		//	})
+		//}
 	}
 
 	dataSet := dto.ExcelDataSet{
@@ -1389,12 +1399,12 @@ func (s *ReportService) addVisitorsByAgeGroupData(reportData *dto.ExcelReportDat
 		})
 
 		// Only include in chart if there are visitors
-		if ageGroupData.TotalVisitors > 0 {
-			chartData = append(chartData, map[string]interface{}{
-				"AgeGroup": ageGroupData.AgeGroup,
-				"Visitors": ageGroupData.TotalVisitors,
-			})
-		}
+		//if ageGroupData.TotalVisitors > 0 {
+		//	chartData = append(chartData, map[string]interface{}{
+		//		"AgeGroup": ageGroupData.AgeGroup,
+		//		"Visitors": ageGroupData.TotalVisitors,
+		//	})
+		//}
 	}
 
 	dataSet := dto.ExcelDataSet{
@@ -1436,12 +1446,12 @@ func (s *ReportService) addVisitorsByNationalityData(reportData *dto.ExcelReport
 		})
 
 		// Only include in chart if there are visitors
-		if nationalityData.TotalVisitors > 0 {
-			chartData = append(chartData, map[string]interface{}{
-				"Nationality": nationalityData.Nationality,
-				"Visitors":    nationalityData.TotalVisitors,
-			})
-		}
+		//if nationalityData.TotalVisitors > 0 {
+		//	chartData = append(chartData, map[string]interface{}{
+		//		"Nationality": nationalityData.Nationality,
+		//		"Visitors":    nationalityData.TotalVisitors,
+		//	})
+		//}
 	}
 
 	dataSet := dto.ExcelDataSet{
@@ -1548,7 +1558,7 @@ func (s *ReportService) addTotalUniqueVisitorsData(reportData *dto.ExcelReportDa
 		})
 
 		chartData = append(chartData, map[string]interface{}{
-			"Date":     daily.Date,
+			"Date":     shortDate(daily.Date),
 			"Visitors": daily.UniqueVisitors,
 		})
 	}
@@ -1701,7 +1711,7 @@ func (s *ReportService) addAverageSessionDurationData(reportData *dto.ExcelRepor
 		})
 
 		chartData = append(chartData, map[string]interface{}{
-			"Date":     daily.Date,
+			"Date":     shortDate(daily.Date),
 			"Duration": daily.AverageDuration,
 		})
 	}
@@ -1753,7 +1763,7 @@ func (s *ReportService) addNewVsReturningOnlineVisitorsData(reportData *dto.Exce
 		})
 
 		chartData = append(chartData, map[string]interface{}{
-			"Date":               daily.Date,
+			"Date":               shortDate(daily.Date),
 			"New Visitors":       daily.NewVisitors,
 			"Returning Visitors": daily.ReturningVisitors,
 		})
@@ -1799,12 +1809,12 @@ func (s *ReportService) addVisitorsByDeviceData(reportData *dto.ExcelReportData,
 		})
 
 		// Only include in chart if there are visitors
-		if device.TotalVisitors > 0 {
-			chartData = append(chartData, map[string]interface{}{
-				"Device":   device.Device,
-				"Visitors": device.TotalVisitors,
-			})
-		}
+		//if device.TotalVisitors > 0 {
+		//	chartData = append(chartData, map[string]interface{}{
+		//		"Device":   device.Device,
+		//		"Visitors": device.TotalVisitors,
+		//	})
+		//}
 	}
 
 	dataSet := dto.ExcelDataSet{

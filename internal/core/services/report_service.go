@@ -1160,8 +1160,7 @@ func (s *ReportService) addTotalOnsiteVisitorsData(reportData *dto.ExcelReportDa
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: data.StartDate},
-		{Key: "End Date", Value: data.EndDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 		{Key: "Current Total Records", Value: data.CurrentTotalRecords},
 		{Key: "Past Total Records", Value: data.PastTotalRecords},
 		{Key: "Diff From Past Period (%)", Value: data.DiffFromPastPeriod},
@@ -1225,8 +1224,7 @@ func (s *ReportService) addNewVsReturningVisitorsData(reportData *dto.ExcelRepor
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: data.StartDate},
-		{Key: "End Date", Value: data.EndDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 		{Key: "New Total Records", Value: data.CurrentNewTotalRecords},
 		{Key: "Returning Total Records", Value: data.CurrentReturningTotalRecords},
 		{Key: "Diff From Past Period (%)", Value: data.DiffNewFromPastPeriod},
@@ -1281,8 +1279,7 @@ func (s *ReportService) addAveragePeakDayAnalysisData(reportData *dto.ExcelRepor
 	}
 
 	summaryData := []dto.OrderedKeyValue{
-		{Key: "Start Date", Value: data.StartDate},
-		{Key: "End Date", Value: data.EndDate},
+		{Key: "Date Range", Value: fmt.Sprintf("%s - %s", startDate, endDate)},
 		{Key: "Peak Day", Value: data.PeakDay},
 		{Key: "Peak Visitors", Value: data.PeakDayCount},
 	}

@@ -254,7 +254,7 @@ func (s *ExcelService) createDataSheet(f *excelize.File, sheetName string, dataS
 	f.SetCellStyle(sheetName, "A1", "A1", titleStyle)
 	f.MergeCell(sheetName, "A1", "C1")
 
-	currentRow := 3
+	currentRow := 2
 
 	if len(dataSet.SummaryData) > 0 {
 		for _, item := range dataSet.SummaryData {

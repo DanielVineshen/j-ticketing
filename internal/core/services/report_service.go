@@ -595,15 +595,15 @@ func (s *ReportService) addSalesByProductData(reportData *dto.ExcelReportData, s
 		//}
 	}
 
-	//if len(tableData) == 0 {
-	//	tableData = append(tableData, map[string]interface{}{
-	//		"Ticket":           "",
-	//		"Total Orders":     "",
-	//		"Total Revenue":    "",
-	//		"Sales Percentage": "",
-	//	})
-	//}
-	//
+	if len(tableData) == 0 {
+		tableData = append(tableData, map[string]interface{}{
+			"Ticket":           "",
+			"Total Orders":     "",
+			"Total Revenue":    "",
+			"Sales Percentage": "",
+		})
+	}
+
 	//if len(chartData) == 0 {
 	//	chartData = append(chartData, map[string]interface{}{
 	//		"Ticket": "No Data",
@@ -700,15 +700,15 @@ func (s *ReportService) addSalesByPaymentMethodData(reportData *dto.ExcelReportD
 		})
 	}
 
-	//if len(tableData) == 0 {
-	//	tableData = append(tableData, map[string]interface{}{
-	//		"Ticket":           "",
-	//		"Total Orders":     "",
-	//		"Total Revenue":    "",
-	//		"Sales Percentage": "",
-	//	})
-	//}
-	//
+	if len(tableData) == 0 {
+		tableData = append(tableData, map[string]interface{}{
+			"Ticket":           "",
+			"Total Orders":     "",
+			"Total Revenue":    "",
+			"Sales Percentage": "",
+		})
+	}
+
 	//if len(chartData) == 0 {
 	//	chartData = append(chartData, map[string]interface{}{
 	//		"PaymentMethod": "No Data",

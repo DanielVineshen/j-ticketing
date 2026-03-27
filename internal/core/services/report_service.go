@@ -89,6 +89,9 @@ func (s *ReportService) CreateReport(req *dto.CreateReportRequest) (*dto.ReportR
 	// Join data options with semicolon
 	dataOptionsStr := strings.Join(req.DataOptions, ";")
 
+	// Join formats with semicolon
+	formatStr := strings.Join(req.Format, ";")
+
 	report := &models.Report{
 		Title:       req.Title,
 		Type:        req.Type,
@@ -96,6 +99,7 @@ func (s *ReportService) CreateReport(req *dto.CreateReportRequest) (*dto.ReportR
 		Frequency:   req.Frequency,
 		EmailTo:     req.EmailTo,
 		Desc:        nullStringFromPtr(req.Desc),
+		Format:      formatStr,
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),
 	}
@@ -170,6 +174,16 @@ func (s *ReportService) validateDataOptions(reportType string, dataOptions []str
 	return nil
 }
 
+func (s *ReportService) validateFormats(formats []string) error {
+	for _, format := range formats {
+		if format != "excel" && format != "csv" && format != "pdf" {
+			return fmt.Errorf("invalid format option for report")
+		}
+	}
+
+	return nil
+}
+
 // GenerateReport generates a report based on configuration and date range
 func (s *ReportService) GenerateReport(req *dto.GenerateReportRequest) ([]*models.ReportAttachment, error) {
 	// Get report configuration
@@ -183,6 +197,8 @@ func (s *ReportService) GenerateReport(req *dto.GenerateReportRequest) ([]*model
 
 	// Parse data options
 	dataOptions := strings.Split(report.DataOptions, ";")
+
+	formats := strings.Split(report.Format, ";")
 
 	// Generate report data based on type
 	var reportData *dto.ExcelReportData
@@ -209,17 +225,13 @@ func (s *ReportService) GenerateReport(req *dto.GenerateReportRequest) ([]*model
 		return nil, fmt.Errorf("failed to generate excel file: %w", err)
 	}
 
-	if len(req.Formats) == 0 {
-		req.Formats = []string{"xlsx"} // default
-	}
-
 	var attachments []*models.ReportAttachment
 
-	for _, format := range req.Formats {
+	for _, format := range formats {
 		var fileBytes []byte
 
 		switch format {
-		case "xlsx":
+		case "excel":
 			fileBytes = excelFile
 
 		case "csv":
@@ -1863,7 +1875,7 @@ func (s *ReportService) saveReportAttachment(report *models.Report, excelFile []
 		ext = "pdf"
 	default:
 		contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-		ext = "xlsx"
+		ext = "excel"
 	}
 
 	filename := fmt.Sprintf("%s_%s_%s_to_%s_%s.%s",
@@ -2013,6 +2025,13 @@ func (s *ReportService) UpdateReport(req *dto.UpdateReportRequest) (*dto.ReportR
 	if req.Desc != nil {
 		report.Desc = nullStringFromPtr(req.Desc)
 	}
+	if req.Format != nil {
+		// Validate format
+		if err := s.validateFormats(req.Format); err != nil {
+			return nil, err
+		}
+		report.Format = strings.Join(req.Format, ";")
+	}
 
 	report.UpdatedAt = time.Now()
 
@@ -2126,6 +2145,7 @@ func (s *ReportService) DeleteReportAttachment(reportAttachmentId uint) error {
 
 func (s *ReportService) convertToReportResponse(report *models.Report) *dto.ReportResponse {
 	dataOptions := strings.Split(report.DataOptions, ";")
+	format := strings.Split(report.Format, ";")
 
 	attachments := make([]dto.ReportAttachmentResponse, len(report.ReportAttachments))
 	for i, att := range report.ReportAttachments {
@@ -2151,6 +2171,7 @@ func (s *ReportService) convertToReportResponse(report *models.Report) *dto.Repo
 		Frequency:         report.Frequency,
 		EmailTo:           report.EmailTo,
 		Desc:              nullStringToPtr(report.Desc),
+		Format:            format,
 		IsDeleted:         report.IsDeleted,
 		LastDateSeen:      nullStringToPtr(report.LastDateSent),
 		CreatedAt:         report.CreatedAt,

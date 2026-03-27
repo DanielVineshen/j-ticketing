@@ -13,6 +13,7 @@ type CreateReportRequest struct {
 	Frequency   string   `json:"frequency" validate:"required,oneof=one_time daily weekly monthly quarterly annual"`
 	EmailTo     string   `json:"emailTo" validate:"required,email"`
 	Desc        *string  `json:"desc"`
+	Format      []string `json:"format" validate:"required,min=1,dive,oneof=excel csv pdf"`
 }
 
 type UpdateReportRequest struct {
@@ -22,6 +23,7 @@ type UpdateReportRequest struct {
 	Frequency   *string  `json:"frequency" validate:"omitempty,oneof=one_time daily weekly monthly quarterly annual"`
 	EmailTo     *string  `json:"emailTo" validate:"omitempty,email"`
 	Desc        *string  `json:"desc"`
+	Format      []string `json:"format"`
 }
 
 type ReportResponse struct {
@@ -32,6 +34,7 @@ type ReportResponse struct {
 	Frequency         string                     `json:"frequency"`
 	EmailTo           string                     `json:"emailTo"`
 	Desc              *string                    `json:"desc"`
+	Format            []string                   `json:"format"` // Split from semicolon-separated
 	IsDeleted         bool                       `json:"isDeleted"`
 	LastDateSeen      *string                    `json:"lastDateSeen"`
 	CreatedAt         time.Time                  `json:"createdAt"`
@@ -58,7 +61,7 @@ type GenerateReportRequest struct {
 	StartDate string   `json:"startDate" validate:"required"` // YYYY-MM-DD format
 	EndDate   string   `json:"endDate" validate:"required"`   // YYYY-MM-DD format
 	Mode      string   `json:"mode"`                          // only used for testing - set to 'local_download' if testing, else leave as empty
-	Formats   []string `json:"formats"`                       // e.g. ["xlsx", "csv", "pdf"] or just ["xlsx"]
+	Format    []string `json:"format"`                        // e.g. ["excel", "csv", "pdf"] or just ["excel"]
 }
 
 // ExcelReportData represents the structure for Excel data

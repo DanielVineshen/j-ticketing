@@ -15,6 +15,7 @@ type Report struct {
 	Frequency    string         `json:"frequency" gorm:"column:frequency;type:varchar(255);not null"`      // one_time, daily, weekly, monthly, quarterly, annual
 	EmailTo      string         `json:"emailTo" gorm:"column:email_to;type:varchar(255);null"`
 	Desc         sql.NullString `json:"desc" gorm:"column:desc;type:text;not null"`
+	Format       string         `json:"format" gorm:"column:format;type:varchar(255);not null"`
 	IsDeleted    bool           `json:"isDeleted" gorm:"column:is_deleted;type:boolean;not null;default:false"`
 	LastDateSent sql.NullString `json:"last_date_sent" gorm:"column:last_date_sent;type:varchar(255);null"`
 	CreatedAt    time.Time      `json:"createdAt" gorm:"column:created_at;type:datetime;not null"`

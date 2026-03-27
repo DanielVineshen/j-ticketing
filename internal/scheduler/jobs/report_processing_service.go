@@ -322,7 +322,6 @@ func (s *ReportProcessingService) generateAndSendReport(report *models.Report, c
 			ReportId:  report.ReportId,
 			StartDate: startDate,
 			EndDate:   endDate,
-			Formats:   []string{"xlsx", "csv", "pdf"},
 		}
 		attachments, err = s.reportService.GenerateReport(generateReq)
 		if err != nil {
@@ -431,7 +430,7 @@ func (s *ReportProcessingService) updateLastDateSent(report *models.Report, sent
 	return s.reportRepo.UpdateLastDateSent(report.ReportId, sentTimeStr)
 }
 
-// sendReportEmail sends an email with the report attachments (xlsx, csv, pdf)
+// sendReportEmail sends an email with the report attachments (excel, csv, pdf)
 func (s *ReportProcessingService) sendReportEmail(report *models.Report, attachments []*models.ReportAttachment, startDate, endDate string) error {
 	// Build email attachments from all generated files
 	emailAttachments := make([]email.Attachment, 0, len(attachments))

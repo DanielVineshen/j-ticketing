@@ -175,7 +175,16 @@ func (h *OrderHandler) CreateOrderTicketGroup(c *fiber.Ctx) error {
 
 	ticketGroup, err := h.ticketGroupService.GetTicketGroup(req.TicketGroupId)
 	if err != nil {
-		log.Printf("Error finding ticket group %s: %v", req.TicketGroupId, err)
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			fmt.Sprintf("Error finding ticket group %d", req.TicketGroupId), nil,
+		))
+	}
+
+	// TODO - remove it once the restriction is not needed for FAT
+	if ticketGroup.TicketGroupId != 1 && ticketGroup.TicketGroupId != 2 {
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			"Ticket group is not permitted to be bought at the moment", nil,
+		))
 	}
 
 	// Get sum to check ticket order limit
@@ -315,7 +324,16 @@ func (h *OrderHandler) CreateFreeOrderTicketGroup(c *fiber.Ctx) error {
 
 	ticketGroup, err := h.ticketGroupService.GetTicketGroup(req.TicketGroupId)
 	if err != nil {
-		log.Printf("Error finding ticket group %s: %v", req.TicketGroupId, err)
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			fmt.Sprintf("Error finding ticket group %d", req.TicketGroupId), nil,
+		))
+	}
+
+	// TODO - remove it once the restriction is not needed for FAT
+	if ticketGroup.TicketGroupId != 1 && ticketGroup.TicketGroupId != 2 {
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			"Ticket group is not permitted to be bought at the moment", nil,
+		))
 	}
 
 	if !req.AllowBypass {

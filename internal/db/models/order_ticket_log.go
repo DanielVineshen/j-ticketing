@@ -24,5 +24,5 @@ type OrderTicketLog struct {
 
 // TableName overrides the table name
 func (OrderTicketLog) TableName() string {
-	return "Order_Ticket_Log"
+	return "order_ticket_log"
 }

@@ -103,5 +103,5 @@ type TicketGroup struct {
 
 // TableName overrides the table name
 func (TicketGroup) TableName() string {
-	return "Ticket_Group"
+	return "ticket_group"
 }

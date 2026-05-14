@@ -26,5 +26,5 @@ type Report struct {
 }
 
 func (Report) TableName() string {
-	return "Report"
+	return "report"
 }

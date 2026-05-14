@@ -26,5 +26,5 @@ type RailMenu struct {
 
 // TableName overrides the table name
 func (RailMenu) TableName() string {
-	return "Rail_Menu"
+	return "rail_menu"
 }

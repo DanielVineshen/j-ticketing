@@ -1,0 +1,214 @@
+version: '3.8'
+
+services:
+
+  # ─────────────────────────────────────────────
+  # Databases (choose one)
+  # ─────────────────────────────────────────────
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    container_name: jticketing.postgres
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_USER: $DB_USER
+      POSTGRES_PASSWORD: $DB_PASSWORD
+      POSTGRES_DB: $DB_NAME
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  #  mariadb:
+  #    image: mariadb:11
+  #    restart: unless-stopped
+  #    container_name: jticketing.mariadb
+  #    ports:
+  #      - '3306:3306'
+  #    environment:
+  #      MARIADB_USER: $DB_USER
+  #      MARIADB_PASSWORD: $DB_PASSWORD
+  #      MARIADB_DATABASE: $DB_NAME
+  #      MARIADB_ROOT_PASSWORD: $DB_PASSWORD
+  #    volumes:
+  #      - mariadb_data:/var/lib/mysql
+
+  # ─────────────────────────────────────────────
+  # Core Server
+  # ─────────────────────────────────────────────
+
+  core-server-app:
+    build:
+      context: .
+      dockerfile: Dockerfile.core
+    platform: linux/amd64
+    restart: unless-stopped
+    container_name: jticketing.core
+    ports:
+      - '8080:8080'
+    depends_on:
+      - postgres
+    #      - mariadb
+    environment:
+      # Server configuration
+      SERVER_CORE_PORT: $SERVER_CORE_PORT
+      SERVER_SCHEDULER_PORT: $SERVER_SCHEDULER_PORT
+      BASE_URL: $BASE_URL
+      FRONTEND_BASE_URL: $FRONTEND_BASE_URL
+
+      # Database configuration
+      DB_HOST: $DB_HOST
+      DB_PORT: $DB_PORT
+      DB_USER: $DB_USER
+      DB_PASSWORD: $DB_PASSWORD
+      DB_NAME: $DB_NAME
+
+      # Migration configuration
+      AUTO_MIGRATE: $AUTO_MIGRATE
+      CREATE_CONSTRAINTS: $CREATE_CONSTRAINTS
+      MIGRATION_PATH: $MIGRATION_PATH
+
+      # JWT configuration
+      JWT_SECRET_KEY: $JWT_SECRET_KEY
+      JWT_ACCESS_TOKEN_TTL: $JWT_ACCESS_TOKEN_TTL
+      JWT_REFRESH_TOKEN_TTL: $JWT_REFRESH_TOKEN_TTL
+
+      # SMTP email configuration
+      EMAIL_HOST: $EMAIL_HOST
+      EMAIL_PORT: $EMAIL_PORT
+      EMAIL_USERNAME: $EMAIL_USERNAME
+      EMAIL_PASSWORD: $EMAIL_PASSWORD
+      EMAIL_FROM: $EMAIL_FROM
+      EMAIL_USE_SSL: $EMAIL_USE_SSL
+      CLIENT_ID: $CLIENT_ID
+      CLIENT_SECRET: $CLIENT_SECRET
+      REFRESH_TOKEN: $REFRESH_TOKEN
+
+      # Zoo API
+      ZOO_API_BASE_URL: $ZOO_API_BASE_URL
+      ZOO_API_USERNAME: $ZOO_API_USERNAME
+      ZOO_API_PASSWORD: $ZOO_API_PASSWORD
+
+      # JohorPay Configuration
+      PAYMENT_GATEWAY_URL: $PAYMENT_GATEWAY_URL
+      JP_API_KEY: $JP_API_KEY
+      AG_TOKEN: $AG_TOKEN
+
+      # Storage Path Configuration
+      BANNER_STORAGE_PATH: $BANNER_STORAGE_PATH
+      TICKET_GROUP_STORAGE_PATH: $TICKET_GROUP_STORAGE_PATH
+      GROUP_GALLERY_STORAGE_PATH: $GROUP_GALLERY_STORAGE_PATH
+      GENERAL_STORAGE_PATH: $GENERAL_STORAGE_PATH
+      REPORT_STORAGE_PATH: $REPORT_STORAGE_PATH
+
+      # Open Telemetry Configuration
+      TEMPO_BASE_URL: $TEMPO_BASE_URL
+      TEMPO_USERNAME: $TEMPO_USERNAME
+      TEMPO_PASSWORD: $TEMPO_PASSWORD
+
+  # ─────────────────────────────────────────────
+  # Scheduler Server
+  # ─────────────────────────────────────────────
+
+  scheduler-server-app:
+    build:
+      context: .
+      dockerfile: Dockerfile.scheduler
+    platform: linux/amd64
+    restart: unless-stopped
+    container_name: jticketing.scheduler
+    ports:
+      - '8081:8081'
+    depends_on:
+      - postgres
+    #      - mariadb
+    environment:
+      # Server configuration
+      SERVER_CORE_PORT: $SERVER_CORE_PORT
+      SERVER_SCHEDULER_PORT: $SERVER_SCHEDULER_PORT
+      BASE_URL: $BASE_URL
+      FRONTEND_BASE_URL: $FRONTEND_BASE_URL
+
+      # Database configuration
+      DB_HOST: $DB_HOST
+      DB_PORT: $DB_PORT
+      DB_USER: $DB_USER
+      DB_PASSWORD: $DB_PASSWORD
+      DB_NAME: $DB_NAME
+
+      # Migration configuration
+      AUTO_MIGRATE: $AUTO_MIGRATE
+      CREATE_CONSTRAINTS: $CREATE_CONSTRAINTS
+      MIGRATION_PATH: $MIGRATION_PATH
+
+      # JWT configuration
+      JWT_SECRET_KEY: $JWT_SECRET_KEY
+      JWT_ACCESS_TOKEN_TTL: $JWT_ACCESS_TOKEN_TTL
+      JWT_REFRESH_TOKEN_TTL: $JWT_REFRESH_TOKEN_TTL
+
+      # SMTP email configuration
+      EMAIL_HOST: $EMAIL_HOST
+      EMAIL_PORT: $EMAIL_PORT
+      EMAIL_USERNAME: $EMAIL_USERNAME
+      EMAIL_PASSWORD: $EMAIL_PASSWORD
+      EMAIL_FROM: $EMAIL_FROM
+      EMAIL_USE_SSL: $EMAIL_USE_SSL
+      CLIENT_ID: $CLIENT_ID
+      CLIENT_SECRET: $CLIENT_SECRET
+      REFRESH_TOKEN: $REFRESH_TOKEN
+
+      # Zoo API
+      ZOO_API_BASE_URL: $ZOO_API_BASE_URL
+      ZOO_API_USERNAME: $ZOO_API_USERNAME
+      ZOO_API_PASSWORD: $ZOO_API_PASSWORD
+
+      # JohorPay Configuration
+      PAYMENT_GATEWAY_URL: $PAYMENT_GATEWAY_URL
+      JP_API_KEY: $JP_API_KEY
+      AG_TOKEN: $AG_TOKEN
+
+      # Storage Path Configuration
+      BANNER_STORAGE_PATH: $BANNER_STORAGE_PATH
+      TICKET_GROUP_STORAGE_PATH: $TICKET_GROUP_STORAGE_PATH
+      GROUP_GALLERY_STORAGE_PATH: $GROUP_GALLERY_STORAGE_PATH
+      GENERAL_STORAGE_PATH: $GENERAL_STORAGE_PATH
+      REPORT_STORAGE_PATH: $REPORT_STORAGE_PATH
+
+      # Open Telemetry Configuration
+      TEMPO_BASE_URL: $TEMPO_BASE_URL
+      TEMPO_USERNAME: $TEMPO_USERNAME
+      TEMPO_PASSWORD: $TEMPO_PASSWORD
+
+  # ─────────────────────────────────────────────
+  # Frontend Website
+  # ─────────────────────────────────────────────
+
+  website-app:
+    image: 'docker.io/everowl/j-ticketing.website:latest'
+    restart: unless-stopped
+    container_name: jticketing.website
+    ports:
+      - '3000:3000'
+    environment:
+      VITE_API_BASE_URL: http://localhost:8080
+      VITE_PAYMENT_GATEWAY_BASE_URL: https://tiketapi.johor.gov.my/
+      VITE_MAINTENANCE_MODE: $VITE_MAINTENANCE_MODE
+      VITE_MAINTENANCE_PIN: $VITE_MAINTENANCE_PIN
+      VITE_TELEMETRY_URL: $VITE_TELEMETRY_URL
+
+  # ─────────────────────────────────────────────
+  # Admin Website
+  # ─────────────────────────────────────────────
+
+  admin-website-app:
+    image: 'docker.io/everowl/j-ticketing-admin.website:latest'
+    restart: unless-stopped
+    container_name: jticketing-admin.website
+    ports:
+      - '3001:3001'
+    environment:
+      VITE_API_BASE_URL: http://localhost:8080
+
+volumes:
+  postgres_data:
+#  mariadb_data:

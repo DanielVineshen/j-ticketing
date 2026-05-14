@@ -26,5 +26,5 @@ type Notification struct {
 
 // TableName overrides the table name
 func (Notification) TableName() string {
-	return "Notification"
+	return "notification"
 }

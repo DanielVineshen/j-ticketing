@@ -23,5 +23,5 @@ type GroupGallery struct {
 
 // TableName overrides the table name
 func (GroupGallery) TableName() string {
-	return "Group_Gallery"
+	return "group_gallery"
 }

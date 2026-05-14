@@ -21,5 +21,5 @@ type Token struct {
 
 // TableName overrides the table name
 func (Token) TableName() string {
-	return "Token"
+	return "token"
 }

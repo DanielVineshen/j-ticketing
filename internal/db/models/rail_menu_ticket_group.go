@@ -19,5 +19,5 @@ type RailMenuTicketGroup struct {
 
 // TableName overrides the table name
 func (RailMenuTicketGroup) TableName() string {
-	return "Rail_Menu_Ticket_Group"
+	return "rail_menu_ticket_group"
 }

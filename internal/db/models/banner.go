@@ -26,5 +26,5 @@ type Banner struct {
 
 // TableName overrides the table name
 func (Banner) TableName() string {
-	return "Banner"
+	return "banner"
 }

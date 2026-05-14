@@ -8,7 +8,7 @@ import (
 	"j-ticketing/internal/db/models"
 	"j-ticketing/pkg/config"
 
-	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
@@ -22,12 +22,8 @@ type DBConfig struct {
 
 // GetDBConnection returns a GORM db connection with applied settings
 func GetDBConnection(config *config.Config, dbConfig *DBConfig) (*gorm.DB, error) {
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-		config.DB.User,
-		config.DB.Password,
-		config.DB.Host,
-		config.DB.Port,
-		config.DB.Name,
+	dsn := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=disable TimeZone=Asia/Kuala_Lumpur",
+		config.DB.Host, config.DB.Port, config.DB.User, config.DB.Password, config.DB.Name,
 	)
 
 	// Set default config if not provided
@@ -39,7 +35,7 @@ func GetDBConnection(config *config.Config, dbConfig *DBConfig) (*gorm.DB, error
 		}
 	}
 
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
 		Logger:                                   logger.Default.LogMode(dbConfig.LogLevel),
 		DisableForeignKeyConstraintWhenMigrating: true, // Disable foreign key constraints during migration
 		PrepareStmt:                              false,
@@ -66,9 +62,6 @@ func AutoMigrateSchema(db *gorm.DB, createConstraints bool) error {
 	// PHASE 1: Create all tables WITHOUT foreign key constraints
 	fmt.Println("Phase 1: Creating tables without foreign keys...")
 
-	// Disable foreign key checks during migration
-	db.Exec("SET FOREIGN_KEY_CHECKS=0")
-
 	// Create tables in order of dependency (independent tables first)
 	baseTables := []interface{}{
 		&models.Customer{},
@@ -86,7 +79,6 @@ func AutoMigrateSchema(db *gorm.DB, createConstraints bool) error {
 		}
 		fmt.Printf("Creating table: %s\n", tableName)
 		if err := db.Migrator().CreateTable(model); err != nil {
-			db.Exec("SET FOREIGN_KEY_CHECKS=1") // Make sure to re-enable before returning
 			return fmt.Errorf("failed to create table %s: %w", tableName, err)
 		}
 	}
@@ -108,13 +100,9 @@ func AutoMigrateSchema(db *gorm.DB, createConstraints bool) error {
 		}
 		fmt.Printf("Creating table: %s\n", tableName)
 		if err := db.Migrator().CreateTable(model); err != nil {
-			db.Exec("SET FOREIGN_KEY_CHECKS=1") // Make sure to re-enable before returning
 			return fmt.Errorf("failed to create table %s: %w", tableName, err)
 		}
 	}
-
-	// Re-enable foreign key checks
-	db.Exec("SET FOREIGN_KEY_CHECKS=1")
 
 	// PHASE 2: Add foreign key constraints (optional)
 	if createConstraints {
@@ -181,7 +169,7 @@ func AutoMigrateSchema(db *gorm.DB, createConstraints bool) error {
 
 		for _, c := range constraints {
 			sql := fmt.Sprintf(
-				"ALTER TABLE `%s` ADD CONSTRAINT `%s` FOREIGN KEY (`%s`) REFERENCES `%s`(`%s`)",
+				`ALTER TABLE "%s" ADD CONSTRAINT "%s" FOREIGN KEY ("%s") REFERENCES "%s"("%s")`,
 				c.table,
 				c.constraint,
 				c.foreignKey,

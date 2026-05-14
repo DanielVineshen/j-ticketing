@@ -28,5 +28,5 @@ type ReportAttachment struct {
 
 // TableName overrides the table name
 func (ReportAttachment) TableName() string {
-	return "Report_Attachment"
+	return "report_attachment"
 }

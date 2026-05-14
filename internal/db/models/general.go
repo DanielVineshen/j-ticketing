@@ -77,5 +77,5 @@ type General struct {
 
 // TableName overrides the table name
 func (General) TableName() string {
-	return "General"
+	return "general"
 }

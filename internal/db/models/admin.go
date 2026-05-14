@@ -21,5 +21,5 @@ type Admin struct {
 
 // TableName overrides the table name
 func (Admin) TableName() string {
-	return "Admin"
+	return "admin"
 }

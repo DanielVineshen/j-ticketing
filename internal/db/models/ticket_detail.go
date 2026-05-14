@@ -26,5 +26,5 @@ type TicketDetail struct {
 
 // TableName overrides the table name
 func (TicketDetail) TableName() string {
-	return "Ticket_Detail"
+	return "ticket_detail"
 }

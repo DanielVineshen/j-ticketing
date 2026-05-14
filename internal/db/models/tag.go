@@ -19,5 +19,5 @@ type Tag struct {
 
 // TableName overrides the table name
 func (Tag) TableName() string {
-	return "Tag"
+	return "tag"
 }

@@ -206,7 +206,7 @@ func main() {
 	// Middleware
 	app.Use(recover.New())
 	app.Use(cors.New(cors.Config{
-		AllowOrigins:     "http://localhost:8080,http://127.0.0.1:3000,http://localhost:3001,http://139.59.253.119:3002,https://etiket.johor.gov.my,http://stagingetiket.johor.gov.my:3002,https://stg-ticketcms.castis.io,http://stagingetiket.johor.gov.my:3001,https://tiketadmin.johor.gov.my/",
+		AllowOrigins:     "http://localhost:8080,http://localhost:3000,http://localhost:3001,http://139.59.253.119:3002,https://etiket.johor.gov.my,http://stagingetiket.johor.gov.my:3002,https://stg-ticketcms.castis.io,http://stagingetiket.johor.gov.my:3001,https://tiketadmin.johor.gov.my/",
 		AllowMethods:     "GET,POST,PUT,DELETE",
 		AllowHeaders:     "Origin,Content-Type,Accept,Authorization",
 		AllowCredentials: true,
@@ -234,6 +234,7 @@ func main() {
 	routes.SetupOnsiteVisitorsAnalyticsRoutes(app, onsiteVisitorsAnalyticsHandler, jwtService)
 	routes.SetupReportRoutes(app, reportHandler, jwtService)
 	routes.SetupRailMenuRoutes(app, railMenuHandler, jwtService)
+	routes.SetupHealthRoutes(app)
 
 	// Start server
 	addr := fmt.Sprintf(":%s", cfg.Server.CorePort)

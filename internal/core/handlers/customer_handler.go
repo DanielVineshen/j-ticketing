@@ -7,6 +7,7 @@ import (
 	service "j-ticketing/internal/core/services"
 	"j-ticketing/pkg/models"
 	"j-ticketing/pkg/utils"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -182,6 +183,7 @@ func (h *CustomerHandler) ListCustomers(c *fiber.Ctx) error {
 func (h *CustomerHandler) GetCustomerManagement(c *fiber.Ctx) error {
 	page := c.QueryInt("page", 1)
 	limit := c.QueryInt("limit", 20)
+	query := strings.TrimSpace(c.Query("query"))
 
 	if page < 1 {
 		page = 1
@@ -193,7 +195,7 @@ func (h *CustomerHandler) GetCustomerManagement(c *fiber.Ctx) error {
 		limit = 100
 	}
 
-	customers, err := h.customerService.GetCustomersPaginated(page, limit)
+	customers, err := h.customerService.GetCustomersPaginated(page, limit, query)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(models.NewBaseErrorResponse(
 			"Could not get customers: "+err.Error(), nil,

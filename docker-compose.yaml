@@ -39,8 +39,7 @@ services:
     container_name: jticketing.redis
     ports:
       - '6379:6379'
-    command: >
-      sh -c "redis-server --requirepass $${REDIS_PASSWORD:-}"
+    command: sh -c "redis-server $${REDIS_PASSWORD:+--requirepass $$REDIS_PASSWORD}"
 
   # ─────────────────────────────────────────────
   # Core Server
@@ -76,7 +75,7 @@ services:
       # Redis configuration
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      REDIS_PASSWORD: redis
+      REDIS_PASSWORD: $REDIS_PASSWORD
       REDIS_DB: 0
 
       # Migration configuration

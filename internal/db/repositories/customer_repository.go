@@ -14,8 +14,8 @@ import (
 type CustomerRepository interface {
 	Create(customer *models.Customer) error
 	FindAll() ([]models.Customer, error)
-	FindPaginated(offset, limit int) ([]models.Customer, error)
-	Count() (int64, error)
+	FindPaginated(offset, limit int, query string) ([]models.Customer, error)
+	Count(query string) (int64, error)
 	FindByID(id string) (*models.Customer, error)
 	FindByEmail(email string) (*models.Customer, error)
 	Update(customer *models.Customer) error
@@ -40,17 +40,32 @@ func (r *customerRepository) Create(customer *models.Customer) error {
 	return r.db.Create(customer).Error
 }
 
-// Count returns total number of customers
-func (r *customerRepository) Count() (int64, error) {
+// Count returns the total number of customers matching the optional search query
+func (r *customerRepository) Count(query string) (int64, error) {
 	var count int64
-	result := r.db.Model(&models.Customer{}).Count(&count)
-	return count, result.Error
+	db := r.db.Model(&models.Customer{})
+	if query != "" {
+		like := "%" + query + "%"
+		db = db.Where(
+			"full_name ILIKE ? OR email ILIKE ? OR cust_id ILIKE ? OR contact_no ILIKE ? OR identification_no ILIKE ?",
+			like, like, like, like, like,
+		)
+	}
+	return count, db.Count(&count).Error
 }
 
-// FindPaginated retrieves customers with offset-based pagination and full preloads
-func (r *customerRepository) FindPaginated(offset, limit int) ([]models.Customer, error) {
+// FindPaginated retrieves customers with offset-based pagination, optional search, and full preloads
+func (r *customerRepository) FindPaginated(offset, limit int, query string) ([]models.Customer, error) {
 	var customers []models.Customer
-	result := r.db.
+	db := r.db
+	if query != "" {
+		like := "%" + query + "%"
+		db = db.Where(
+			"full_name ILIKE ? OR email ILIKE ? OR cust_id ILIKE ? OR contact_no ILIKE ? OR identification_no ILIKE ?",
+			like, like, like, like, like,
+		)
+	}
+	result := db.
 		Preload("CustomerLogs", func(db *gorm.DB) *gorm.DB {
 			return db.Order("created_at DESC")
 		}).

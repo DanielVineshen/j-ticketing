@@ -48,9 +48,9 @@ func NewCustomerService(customerRepo repositories.CustomerRepository, customerLo
 const customerManagementCacheTTL = 30 * time.Second
 const customerManagementCachePrefix = "customers:management:"
 
-func (s *CustomerService) GetCustomersPaginated(page, limit int) (customerDto.PaginatedCustomerResponse, error) {
+func (s *CustomerService) GetCustomersPaginated(page, limit int, query string) (customerDto.PaginatedCustomerResponse, error) {
 	ctx := context.Background()
-	cacheKey := fmt.Sprintf("%spage:%d:limit:%d", customerManagementCachePrefix, page, limit)
+	cacheKey := fmt.Sprintf("%spage:%d:limit:%d:query:%s", customerManagementCachePrefix, page, limit, query)
 
 	// Try cache first
 	if s.cache != nil {
@@ -68,12 +68,12 @@ func (s *CustomerService) GetCustomersPaginated(page, limit int) (customerDto.Pa
 	// Cache miss — query DB
 	offset := (page - 1) * limit
 
-	totalCount, err := s.customerRepo.Count()
+	totalCount, err := s.customerRepo.Count(query)
 	if err != nil {
 		return customerDto.PaginatedCustomerResponse{}, err
 	}
 
-	customers, err := s.customerRepo.FindPaginated(offset, limit)
+	customers, err := s.customerRepo.FindPaginated(offset, limit, query)
 	if err != nil {
 		return customerDto.PaginatedCustomerResponse{}, err
 	}

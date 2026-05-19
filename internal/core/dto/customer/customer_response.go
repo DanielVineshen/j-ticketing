@@ -21,6 +21,14 @@ type DetailedCustomerResponse struct {
 	DetailedCustomers []DetailedCustomer `json:"customers"`
 }
 
+type PaginatedCustomerResponse struct {
+	Customers  []DetailedCustomer `json:"customers"`
+	TotalCount int64              `json:"totalCount"`
+	HasNext    bool               `json:"hasNext"`
+	Page       int                `json:"page"`
+	Limit      int                `json:"limit"`
+}
+
 type DetailedCustomer struct {
 	CustID            string                `json:"custId"`
 	Email             string                `json:"email"`

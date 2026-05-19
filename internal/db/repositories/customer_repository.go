@@ -14,6 +14,8 @@ import (
 type CustomerRepository interface {
 	Create(customer *models.Customer) error
 	FindAll() ([]models.Customer, error)
+	FindPaginated(offset, limit int) ([]models.Customer, error)
+	Count() (int64, error)
 	FindByID(id string) (*models.Customer, error)
 	FindByEmail(email string) (*models.Customer, error)
 	Update(customer *models.Customer) error
@@ -36,6 +38,37 @@ func NewCustomerRepository(db *gorm.DB) CustomerRepository {
 // Create creates a new customer
 func (r *customerRepository) Create(customer *models.Customer) error {
 	return r.db.Create(customer).Error
+}
+
+// Count returns total number of customers
+func (r *customerRepository) Count() (int64, error) {
+	var count int64
+	result := r.db.Model(&models.Customer{}).Count(&count)
+	return count, result.Error
+}
+
+// FindPaginated retrieves customers with offset-based pagination and full preloads
+func (r *customerRepository) FindPaginated(offset, limit int) ([]models.Customer, error) {
+	var customers []models.Customer
+	result := r.db.
+		Preload("CustomerLogs", func(db *gorm.DB) *gorm.DB {
+			return db.Order("created_at DESC")
+		}).
+		Preload("OrderTicketGroups", func(db *gorm.DB) *gorm.DB {
+			return db.Order("created_at DESC")
+		}).
+		Preload("OrderTicketGroups.OrderTicketInfos", func(db *gorm.DB) *gorm.DB {
+			return db.Order("created_at DESC")
+		}).
+		Preload("OrderTicketGroups.OrderTicketLogs", func(db *gorm.DB) *gorm.DB {
+			return db.Order("created_at DESC")
+		}).
+		Order("created_at DESC").
+		Offset(offset).
+		Limit(limit).
+		Find(&customers)
+
+	return customers, result.Error
 }
 
 func (r *customerRepository) FindAll() ([]models.Customer, error) {

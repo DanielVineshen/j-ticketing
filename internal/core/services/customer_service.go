@@ -38,6 +38,39 @@ func NewCustomerService(customerRepo repositories.CustomerRepository, customerLo
 	}
 }
 
+func (s *CustomerService) GetCustomersPaginated(page, limit int) (customerDto.PaginatedCustomerResponse, error) {
+	offset := (page - 1) * limit
+
+	totalCount, err := s.customerRepo.Count()
+	if err != nil {
+		return customerDto.PaginatedCustomerResponse{}, err
+	}
+
+	customers, err := s.customerRepo.FindPaginated(offset, limit)
+	if err != nil {
+		return customerDto.PaginatedCustomerResponse{}, err
+	}
+
+	detailedCustomers := make([]customerDto.DetailedCustomer, 0, len(customers))
+	for _, customer := range customers {
+		dto, err := s.mapCustomerToDTO(&customer)
+		if err != nil {
+			return customerDto.PaginatedCustomerResponse{}, err
+		}
+		detailedCustomers = append(detailedCustomers, dto)
+	}
+
+	hasNext := int64(offset+limit) < totalCount
+
+	return customerDto.PaginatedCustomerResponse{
+		Customers:  detailedCustomers,
+		TotalCount: totalCount,
+		HasNext:    hasNext,
+		Page:       page,
+		Limit:      limit,
+	}, nil
+}
+
 func (s *CustomerService) GetAllCustomers() (customerDto.DetailedCustomerResponse, error) {
 	customers, err := s.customerRepo.FindAll()
 	if err != nil {

@@ -180,7 +180,20 @@ func (h *CustomerHandler) ListCustomers(c *fiber.Ctx) error {
 }
 
 func (h *CustomerHandler) GetCustomerManagement(c *fiber.Ctx) error {
-	customers, err := h.customerService.GetAllCustomers()
+	page := c.QueryInt("page", 1)
+	limit := c.QueryInt("limit", 20)
+
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+
+	customers, err := h.customerService.GetCustomersPaginated(page, limit)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(models.NewBaseErrorResponse(
 			"Could not get customers: "+err.Error(), nil,

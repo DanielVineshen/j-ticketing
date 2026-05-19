@@ -7,6 +7,7 @@ import (
 	"j-ticketing/internal/db"
 	"j-ticketing/internal/db/repositories"
 	"j-ticketing/internal/scheduler/jobs"
+	"j-ticketing/pkg/cache"
 	"j-ticketing/pkg/config"
 	"j-ticketing/pkg/email"
 	"j-ticketing/pkg/middleware"
@@ -56,6 +57,12 @@ func main() {
 	if err != nil {
 		slogger.Error("Failed to connect to database", "error", err)
 		os.Exit(1)
+	}
+
+	redisClient, err := cache.NewRedisClient(cfg)
+	if err != nil {
+		slog.Warn(fmt.Sprintf("Redis unavailable: %v", err))
+		redisClient = nil
 	}
 
 	// Initialize repositories
@@ -117,7 +124,7 @@ func main() {
 		ticketVariantRepo,
 		generalRepo,
 	)
-	customerService := service.NewCustomerService(customerRepo, customerLogRepo)
+	customerService := service.NewCustomerService(customerRepo, customerLogRepo, redisClient)
 	orderService := service.NewOrderService(
 		orderTicketGroupRepo,
 		orderTicketInfoRepo,

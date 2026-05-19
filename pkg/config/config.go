@@ -2,10 +2,11 @@
 package config
 
 import (
-	"github.com/joho/godotenv"
 	logger "log/slog"
 	"os"
 	"strconv"
+
+	"github.com/joho/godotenv"
 )
 
 type DBConfig struct {
@@ -37,8 +38,16 @@ type ZooAPIConfig struct {
 	Password   string
 }
 
+type RedisConfig struct {
+	Host     string
+	Port     string
+	Password string
+	DB       int
+}
+
 type Config struct {
 	DB     DBConfig
+	Redis  RedisConfig
 	Server struct {
 		CorePort        string
 		SchedulerPort   string
@@ -82,6 +91,12 @@ func LoadConfig() (*Config, error) {
 	config.Server.SchedulerPort = getEnv("SERVER_SCHEDULER_PORT", "8081")
 	config.Server.FrontendBaseUrl = getEnv("FRONTEND_BASE_URL", "http://localhost:3000")
 	config.Server.BackendBaseUrl = getEnv("BASE_URL", "http://localhost:8080")
+
+	// Redis config
+	config.Redis.Host = getEnv("REDIS_HOST", "localhost")
+	config.Redis.Port = getEnv("REDIS_PORT", "6379")
+	config.Redis.Password = getEnv("REDIS_PASSWORD", "redis")
+	config.Redis.DB = int(getEnvInt64("REDIS_DB", 0))
 
 	// Migration config
 	config.Migration.AutoMigrate = getEnvBool("AUTO_MIGRATE", false)

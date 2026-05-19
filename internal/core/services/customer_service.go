@@ -2,15 +2,20 @@
 package service
 
 import (
+	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	customerDto "j-ticketing/internal/core/dto/customer"
 	dto "j-ticketing/internal/core/dto/customer"
 	orderDto "j-ticketing/internal/core/dto/order"
 	"j-ticketing/internal/db/models"
 	"j-ticketing/internal/db/repositories"
+	"j-ticketing/pkg/cache"
 	"j-ticketing/pkg/utils"
 	"time"
+
+	"github.com/redis/go-redis/v9"
 )
 
 // CustomerService handles customer-related operations
@@ -28,17 +33,39 @@ import (
 type CustomerService struct {
 	customerRepo    repositories.CustomerRepository
 	customerLogRepo *repositories.CustomerLogRepository
+	cache           *cache.RedisClient
 }
 
 // NewCustomerService creates a new customer service
-func NewCustomerService(customerRepo repositories.CustomerRepository, customerLogRepo *repositories.CustomerLogRepository) *CustomerService {
+func NewCustomerService(customerRepo repositories.CustomerRepository, customerLogRepo *repositories.CustomerLogRepository, cache *cache.RedisClient) *CustomerService {
 	return &CustomerService{
 		customerRepo:    customerRepo,
 		customerLogRepo: customerLogRepo,
+		cache:           cache,
 	}
 }
 
+const customerManagementCacheTTL = 30 * time.Second
+const customerManagementCachePrefix = "customers:management:"
+
 func (s *CustomerService) GetCustomersPaginated(page, limit int) (customerDto.PaginatedCustomerResponse, error) {
+	ctx := context.Background()
+	cacheKey := fmt.Sprintf("%spage:%d:limit:%d", customerManagementCachePrefix, page, limit)
+
+	// Try cache first
+	if s.cache != nil {
+		if cached, err := s.cache.Get(ctx, cacheKey); err == nil {
+			var response customerDto.PaginatedCustomerResponse
+			if err := json.Unmarshal([]byte(cached), &response); err == nil {
+				return response, nil
+			}
+		} else if err != redis.Nil {
+			// Log unexpected Redis errors but don't fail the request
+			fmt.Printf("Redis GET error for key %s: %v\n", cacheKey, err)
+		}
+	}
+
+	// Cache miss — query DB
 	offset := (page - 1) * limit
 
 	totalCount, err := s.customerRepo.Count()
@@ -62,13 +89,24 @@ func (s *CustomerService) GetCustomersPaginated(page, limit int) (customerDto.Pa
 
 	hasNext := int64(offset+limit) < totalCount
 
-	return customerDto.PaginatedCustomerResponse{
+	response := customerDto.PaginatedCustomerResponse{
 		Customers:  detailedCustomers,
 		TotalCount: totalCount,
 		HasNext:    hasNext,
 		Page:       page,
 		Limit:      limit,
-	}, nil
+	}
+
+	// Store in cache
+	if s.cache != nil {
+		if data, err := json.Marshal(response); err == nil {
+			if err := s.cache.Set(ctx, cacheKey, string(data), customerManagementCacheTTL); err != nil {
+				fmt.Printf("Redis SET error for key %s: %v\n", cacheKey, err)
+			}
+		}
+	}
+
+	return response, nil
 }
 
 func (s *CustomerService) GetAllCustomers() (customerDto.DetailedCustomerResponse, error) {
@@ -257,6 +295,14 @@ func (s *CustomerService) RegisterCustomer(email, password, identificationNo, fu
 		return nil, err
 	}
 
+	// Invalidate management cache since total count and pages changed
+	if s.cache != nil {
+		ctx := context.Background()
+		if err := s.cache.DeleteByPattern(ctx, customerManagementCachePrefix+"*"); err != nil {
+			fmt.Printf("Redis invalidation error on RegisterCustomer: %v\n", err)
+		}
+	}
+
 	return customer, nil
 }
 
@@ -287,6 +333,14 @@ func (s *CustomerService) UpdateCustomer(id string, req dto.UpdateCustomerReques
 	err = s.customerRepo.Update(customer)
 	if err != nil {
 		return nil, err
+	}
+
+	// Invalidate management cache pages since this customer's data changed
+	if s.cache != nil {
+		ctx := context.Background()
+		if err := s.cache.DeleteByPattern(ctx, customerManagementCachePrefix+"*"); err != nil {
+			fmt.Printf("Redis invalidation error on UpdateCustomer: %v\n", err)
+		}
 	}
 
 	return customer, nil

@@ -8,6 +8,7 @@ import (
 	service "j-ticketing/internal/core/services"
 	"j-ticketing/internal/db"
 	"j-ticketing/internal/db/repositories"
+	"j-ticketing/pkg/cache"
 	"j-ticketing/pkg/config"
 	"j-ticketing/pkg/email"
 	"j-ticketing/pkg/jwt"
@@ -68,6 +69,12 @@ func main() {
 		os.Exit(1)
 	}
 
+	redisClient, err := cache.NewRedisClient(cfg)
+	if err != nil {
+		slog.Warn(fmt.Sprintf("Redis unavailable: %v", err))
+		redisClient = nil
+	}
+
 	// Initialize JWT service
 	jwtService := jwt.NewJWTService(cfg)
 
@@ -124,7 +131,7 @@ func main() {
 		cfg.JWT.AccessTokenTTL,
 		cfg.JWT.RefreshTokenTTL,
 	)
-	customerService := service.NewCustomerService(customerRepo, customerLogRepo)
+	customerService := service.NewCustomerService(customerRepo, customerLogRepo, redisClient)
 	orderService := service.NewOrderService(
 		orderTicketGroupRepo,
 		orderTicketInfoRepo,

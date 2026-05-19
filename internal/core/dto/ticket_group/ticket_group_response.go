@@ -189,3 +189,20 @@ type TicketVariantDTO struct {
 	UnitPrice       float64 `json:"unitPrice"`
 	PrintType       string  `json:"printType"`
 }
+
+// ScheduleItemDTO represents a single session/timeslot from the external schedule API
+type ScheduleItemDTO struct {
+	ShowId            int    `json:"showId"`
+	Program           string `json:"program"`
+	ShowDate          string `json:"showDate"`
+	StartTime         string `json:"startTime"`
+	EndTime           string `json:"endTime"`
+	ShowType          string `json:"showType"`
+	Capacity          int    `json:"capacity"`
+	AvailableCapacity int    `json:"availableCapacity"`
+}
+
+// TicketAvailabilityResponse wraps the list of schedule items
+type TicketAvailabilityResponse struct {
+	TicketAvailability []ScheduleItemDTO `json:"ticketAvailability"`
+}

@@ -183,18 +183,18 @@ services:
   # Frontend Website
   # ─────────────────────────────────────────────
 
-  website-app:
-    image: 'docker.io/everowl/j-ticketing.website:latest'
-    restart: unless-stopped
-    container_name: jticketing.website
-    ports:
-      - '3000:3000'
-    environment:
-      VITE_API_BASE_URL: http://localhost:8080
-      VITE_PAYMENT_GATEWAY_BASE_URL: https://tiketapi.johor.gov.my/
-      VITE_MAINTENANCE_MODE: $VITE_MAINTENANCE_MODE
-      VITE_MAINTENANCE_PIN: $VITE_MAINTENANCE_PIN
-      VITE_TELEMETRY_URL: $VITE_TELEMETRY_URL
+#  website-app:
+#    image: 'docker.io/everowl/j-ticketing.website:latest'
+#    restart: unless-stopped
+#    container_name: jticketing.website
+#    ports:
+#      - '3000:3000'
+#    environment:
+#      VITE_API_BASE_URL: http://localhost:8080
+#      VITE_PAYMENT_GATEWAY_BASE_URL: https://tiketapi.johor.gov.my/
+#      VITE_MAINTENANCE_MODE: $VITE_MAINTENANCE_MODE
+#      VITE_MAINTENANCE_PIN: $VITE_MAINTENANCE_PIN
+#      VITE_TELEMETRY_URL: $VITE_TELEMETRY_URL
 
   # ─────────────────────────────────────────────
   # Admin Website

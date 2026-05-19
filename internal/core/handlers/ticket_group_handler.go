@@ -4,7 +4,6 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/gofiber/fiber/v2/log"
 	dto "j-ticketing/internal/core/dto/ticket_group"
 	services "j-ticketing/internal/core/services"
 	"j-ticketing/pkg/models"
@@ -16,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gofiber/fiber/v2/log"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -938,4 +939,46 @@ func (h *TicketGroupHandler) UpdateTicketGroupOrganiserInfo(c *fiber.Ctx) error 
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(models.NewBaseSuccessResponse(models.NewGenericMessage(true)))
+}
+
+// GetTicketAvailability handles GET requests for ticket availability from the external schedule API.
+// Query params: ticketGroupId (required), date in YYYY-MM-DD format (required)
+func (h *TicketGroupHandler) GetTicketAvailability(c *fiber.Ctx) error {
+	ticketGroupIdStr := c.Query("ticketGroupId")
+	date := c.Query("date")
+
+	if ticketGroupIdStr == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			"Missing ticketGroupId parameter", nil,
+		))
+	}
+
+	if date == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			"Missing date parameter", nil,
+		))
+	}
+
+	ticketGroupId, err := strconv.ParseUint(ticketGroupIdStr, 10, 32)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			"Invalid ticketGroupId parameter", nil,
+		))
+	}
+
+	_, err = time.Parse("2006-01-02", date)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			"Invalid date format. Required format: YYYY-MM-DD", nil,
+		))
+	}
+
+	response, err := h.ticketGroupService.GetTicketAvailability(uint(ticketGroupId), date)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(models.NewBaseErrorResponse(
+			"Failed to get ticket availability: "+err.Error(), nil,
+		))
+	}
+
+	return c.JSON(models.NewBaseSuccessResponse(response))
 }

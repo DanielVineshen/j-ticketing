@@ -11,13 +11,13 @@ import (
 
 // SetupTicketGroupRoutes configures all ticket group related routes
 func SetupTicketGroupRoutes(app *fiber.App, ticketGroupHandler *handlers.TicketGroupHandler, jwtService jwt.JWTService) {
-	// Ticket group routes group
 	ticketGroup := app.Group("/api/ticketGroups")
 
 	// Public routes (no authentication required)
 	ticketGroup.Get("/", ticketGroupHandler.GetTicketGroups)
 	ticketGroup.Get("/ticketProfile", ticketGroupHandler.GetTicketProfile)
 	ticketGroup.Get("/ticketVariants", ticketGroupHandler.GetTicketVariants)
+	ticketGroup.Get("/ticketAvailability", ticketGroupHandler.GetTicketAvailability)
 	ticketGroup.Get("/attachment/:uniqueExtension", ticketGroupHandler.GetTicketGroupImage)
 
 	ticketGroup.Post("/", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), ticketGroupHandler.CreateTicketGroup)

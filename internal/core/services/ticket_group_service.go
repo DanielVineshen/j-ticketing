@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"gorm.io/gorm"
 	dto "j-ticketing/internal/core/dto/ticket_group"
 	"j-ticketing/internal/db/models"
 	"j-ticketing/internal/db/repositories"
@@ -18,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 // TicketGroupService handles ticket group-related operations
@@ -1358,6 +1359,52 @@ func (s *TicketGroupService) UpdateTicketGroupOrganiserInfo(organiserInfo dto.Up
 	}
 
 	return nil
+}
+
+// GetTicketAvailability retrieves session timeslots for a ticket group and date
+// from the external KSM schedule API. Uses TicketIds as the program code (e.g. "Session").
+func (s *TicketGroupService) GetTicketAvailability(ticketGroupId uint, date string) (*dto.TicketAvailabilityResponse, error) {
+	generalModel, _ := s.generalRepo.FindFirst()
+
+	ticketGroup, err := s.ticketGroupRepo.FindByID(ticketGroupId)
+	if err != nil {
+		return nil, err
+	}
+
+	programCd := ""
+	if ticketGroup.TicketIds.Valid && ticketGroup.TicketIds.String != "" {
+		parts := strings.Split(ticketGroup.TicketIds.String, ";")
+		programCd = strings.TrimSpace(parts[0])
+	}
+
+	zooAPIClient := external.NewZooAPIClient(
+		generalModel.ZooApiBaseUrl,
+		generalModel.ZooTokenEndpoint,
+		generalModel.ZooTicketEndpoint,
+		generalModel.ZooApiUsername,
+		generalModel.ZooApiPassword,
+	)
+
+	scheduleItems, err := zooAPIClient.GetScheduleList(programCd, date)
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]dto.ScheduleItemDTO, 0, len(scheduleItems))
+	for _, item := range scheduleItems {
+		items = append(items, dto.ScheduleItemDTO{
+			ShowId:            item.ShowId,
+			Program:           item.Program,
+			ShowDate:          item.ShowDate,
+			StartTime:         item.StartTime,
+			EndTime:           item.EndTime,
+			ShowType:          item.ShowType,
+			Capacity:          item.Capacity,
+			AvailableCapacity: item.AvailableCapacity,
+		})
+	}
+
+	return &dto.TicketAvailabilityResponse{TicketAvailability: items}, nil
 }
 
 // Helper function to convert string to sql.NullString

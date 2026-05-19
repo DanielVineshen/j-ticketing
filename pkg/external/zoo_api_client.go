@@ -41,6 +41,20 @@ type TicketItem struct {
 	Qty             int     `json:"Qty"`
 }
 
+// ScheduleItem represents a session/timeslot entry from the new GetScheduleList API
+type ScheduleItem struct {
+	Program           string `json:"MPSHOW_PROGRAM"`
+	ShowDate          string `json:"MPSHOW_SHOWDATE"`
+	StartTime         string `json:"MPSHOW_STARTTIME"`
+	EndTime           string `json:"MPSHOW_ENDTIME"`
+	OnlineStartTime   string `json:"MPSHOW_ONLINESTARTTIME"`
+	OnlineStopTime    string `json:"MPSHOW_ONLINESTOPTIME"`
+	ShowType          string `json:"MPSHOW_SHOWTYPE"`
+	ShowId            int    `json:"MPSHOW_ID"`
+	Capacity          int    `json:"MPSHOW_CAPACITY"`
+	AvailableCapacity int    `json:"AVAILABLECAPACITY"`
+}
+
 // NewZooAPIClient creates a new Zoo API client
 func NewZooAPIClient(baseURL, tokenEndpoint, ticketEndpoint, username, password string) *ZooAPIClient {
 	// Ensure baseURL has a protocol
@@ -68,8 +82,8 @@ func NewZooAPIClient(baseURL, tokenEndpoint, ticketEndpoint, username, password 
 func (c *ZooAPIClient) GetToken() (string, error) {
 	data := url.Values{}
 	data.Set("grant_type", "password")
-	data.Set("UserName", c.username)
-	data.Set("Password", c.password)
+	data.Set("username", c.username)
+	data.Set("password", c.password)
 
 	req, err := http.NewRequest("POST", c.baseURL+c.tokenEndpoint, strings.NewReader(data.Encode()))
 	if err != nil {
@@ -115,10 +129,8 @@ func (c *ZooAPIClient) GetTicketItems(date string) ([]TicketItem, error) {
 		return nil, fmt.Errorf("failed to create ticket items request: %w", err)
 	}
 
-	// Set the authorization header
 	req.Header.Add("Authorization", fmt.Sprintf("Bearer %s", token))
 
-	// Execute the request
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute ticket items request: %w", err)
@@ -130,16 +142,62 @@ func (c *ZooAPIClient) GetTicketItems(date string) ([]TicketItem, error) {
 		}
 	}(resp.Body)
 
-	// Check the response status
 	if resp.StatusCode != http.StatusOK {
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		return nil, fmt.Errorf("ticket items request failed with status %d: %s", resp.StatusCode, string(bodyBytes))
 	}
 
-	// Decode the response
 	var items []TicketItem
 	if err := json.NewDecoder(resp.Body).Decode(&items); err != nil {
 		return nil, fmt.Errorf("failed to decode ticket items response: %w", err)
+	}
+
+	return items, nil
+}
+
+// GetScheduleList retrieves available session timeslots for a given program code and date.
+// Endpoint: GET {ticketEndpoint}?lstrProgramCd=<programCd>&ldtDate=<date>&TierType=WEB
+// Requires Bearer token authentication via GetToken.
+func (c *ZooAPIClient) GetScheduleList(programCd, date string) ([]ScheduleItem, error) {
+	token, err := c.GetToken()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get token: %w", err)
+	}
+
+	endpoint := fmt.Sprintf(
+		"%s%s?lstrProgramCd=%s&ldtDate=%s&TierType=WEB",
+		c.baseURL,
+		c.ticketEndpoint,
+		url.QueryEscape(programCd),
+		url.QueryEscape(date),
+	)
+
+	req, err := http.NewRequest("GET", endpoint, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create schedule list request: %w", err)
+	}
+
+	req.Header.Add("Authorization", fmt.Sprintf("Bearer %s", token))
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to execute schedule list request: %w", err)
+	}
+	defer func(Body io.ReadCloser) {
+		err := Body.Close()
+		if err != nil {
+			logger.Error("Failed to close schedule list response body", "error", err)
+		}
+	}(resp.Body)
+
+	if resp.StatusCode != http.StatusOK {
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("schedule list request failed with status %d: %s", resp.StatusCode, string(bodyBytes))
+	}
+
+	var items []ScheduleItem
+	if err := json.NewDecoder(resp.Body).Decode(&items); err != nil {
+		return nil, fmt.Errorf("failed to decode schedule list response: %w", err)
 	}
 
 	return items, nil

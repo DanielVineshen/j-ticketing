@@ -91,6 +91,8 @@ func AutoMigrateSchema(db *gorm.DB, createConstraints bool) error {
 		&models.TicketTag{},
 		&models.OrderTicketInfo{},
 		&models.TicketDetail{},
+		&models.AdvertisingTicket{},
+		&models.RailMenuAdvertisingTicket{},
 	}
 
 	for _, model := range dependentTables {

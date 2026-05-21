@@ -98,6 +98,8 @@ func main() {
 	reportAttachmentRepo := repositories.NewReportAttachmentRepository(database)
 	railMenuRepo := repositories.NewRailMenuRepository(database)
 	railMenuTicketGroupRepo := repositories.NewRailMenuTicketGroupRepository(database)
+	adTicketRepo := repositories.NewAdvertisingTicketRepository(database)
+	railMenuAdTicketRepo := repositories.NewRailMenuAdvertisingTicketRepository(database)
 
 	generalModel, _ := generalRepo.FindFirst()
 
@@ -182,7 +184,8 @@ func main() {
 	orderTicketGroupService := service.NewOrderTicketGroupService(orderTicketGroupRepo, ticketGroupRepo)
 	excelService := service.NewExcelService()
 	reportService := service.NewReportService(reportRepo, reportAttachmentRepo, orderTicketGroupService, memberAnalyticsService, salesAnalyticsService, visitorAnalyticsService, excelService, emailService)
-	railMenuService := service.NewRailMenuService(railMenuRepo, railMenuTicketGroupRepo, ticketGroupRepo, tagRepo)
+	railMenuService := service.NewRailMenuService(railMenuRepo, railMenuTicketGroupRepo, railMenuAdTicketRepo, ticketGroupRepo, tagRepo)
+	adTicketService := service.NewAdvertisingTicketService(adTicketRepo, railMenuAdTicketRepo, railMenuRepo)
 
 	// Initialize handlers
 	memberAnalyticsHandler := handlers.NewMemberAnalyticsHandler(memberAnalyticsService)
@@ -204,6 +207,7 @@ func main() {
 	onsiteVisitorsAnalyticsHandler := handlers.NewOnsiteVisitorsAnalyticsHandler(orderTicketGroupService, customerService)
 	reportHandler := handlers.NewReportHandler(reportService)
 	railMenuHandler := handlers.NewRailMenuHandler(railMenuService, notificationService)
+	adTicketHandler := handlers.NewAdvertisingTicketHandler(adTicketService, notificationService)
 
 	// Create Fiber app with adapted error handler for slog
 	app := fiber.New(fiber.Config{
@@ -242,6 +246,7 @@ func main() {
 	routes.SetupReportRoutes(app, reportHandler, jwtService)
 	routes.SetupRailMenuRoutes(app, railMenuHandler, jwtService)
 	routes.SetupHealthRoutes(app)
+	routes.SetupAdvertisingTicketRoutes(app, adTicketHandler, jwtService)
 
 	// Start server
 	addr := fmt.Sprintf(":%s", cfg.Server.CorePort)

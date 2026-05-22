@@ -132,6 +132,92 @@ FORMAT JSON
 	}, nil
 }
 
+// ---- Query: Average Session Duration ---------------------------------------
+
+// QueryAverageSessionDuration returns per-day average session duration in seconds,
+// zero-filled for dates with no data. SumAverageDuration is the average across all days.
+func (s *ClickHouseService) QueryAverageSessionDuration(startDate, endDate string) (*dto.AverageSessionDurationResponse, error) {
+	startDT := startDate + " 00:00:00"
+	endDT := endDate + " 23:59:59"
+
+	query := fmt.Sprintf(`
+SELECT
+    day,
+    avg(session_seconds) AS avg_session_seconds
+FROM (
+    SELECT
+        toDate(timestamp) AS day,
+        session_id,
+        dateDiff(
+            'second',
+            min(timestamp),
+            max(timestamp)
+        ) AS session_seconds
+    FROM analytics.events
+    WHERE timestamp >= toDateTime('%s')
+      AND timestamp <= toDateTime('%s')
+    GROUP BY
+        day,
+        session_id
+)
+GROUP BY day
+ORDER BY day
+FORMAT JSON
+`, startDT, endDT)
+
+	body, err := s.query(query)
+	if err != nil {
+		return nil, err
+	}
+
+	// avg_session_seconds is Float64, so use a flexible raw message for parsing.
+	var chResp struct {
+		Data []struct {
+			Day               string  `json:"day"`
+			AvgSessionSeconds float64 `json:"avg_session_seconds"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &chResp); err != nil {
+		return nil, fmt.Errorf("failed to parse clickhouse response: %w", err)
+	}
+
+	// Index by date for zero-fill pass.
+	avgByDate := make(map[string]int, len(chResp.Data))
+	for _, row := range chResp.Data {
+		avgByDate[row.Day] = int(math.Round(row.AvgSessionSeconds))
+	}
+
+	// Build trend covering every date in the range.
+	start, _ := time.Parse("2006-01-02", startDate)
+	end, _ := time.Parse("2006-01-02", endDate)
+
+	var trend []dto.AverageDurationTrend
+	var totalSeconds, activeDays int
+
+	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
+		dateStr := d.Format("2006-01-02")
+		avg := avgByDate[dateStr]
+		trend = append(trend, dto.AverageDurationTrend{
+			Date:            dateStr,
+			AverageDuration: avg,
+		})
+		if avg > 0 {
+			totalSeconds += avg
+			activeDays++
+		}
+	}
+
+	sumAvg := 0
+	if activeDays > 0 {
+		sumAvg = int(math.Round(float64(totalSeconds) / float64(activeDays)))
+	}
+
+	return &dto.AverageSessionDurationResponse{
+		SumAverageDuration:   sumAvg,
+		AverageDurationTrend: trend,
+	}, nil
+}
+
 // ---- Query: New vs Returning Visitors --------------------------------------
 
 // QueryNewVsReturningVisitors runs two ClickHouse queries in parallel:

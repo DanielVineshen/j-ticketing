@@ -643,12 +643,16 @@ func (s *VisitorAnalyticsService) GetPeakDayAnalysis(startDate, endDate string) 
 	return result.PeakDay, nil
 }
 
+// GetAverageSessionDuration queries ClickHouse for per-day average session
+// duration in seconds. SumAverageDuration is the average across all days that
+// had activity. Falls back to an empty response on error.
 func (s *VisitorAnalyticsService) GetAverageSessionDuration(startDate, endDate string) (*dto.AverageSessionDurationResponse, error) {
-	result, err := s.ProcessAllAnalytics(startDate, endDate)
+	result, err := s.clickHouseService.QueryAverageSessionDuration(startDate, endDate)
 	if err != nil {
-		return nil, err
+		log.Printf("[VisitorAnalytics] ClickHouse session duration query failed: %v", err)
+		return s.getEmptySessionDurationResponse(startDate, endDate), nil
 	}
-	return result.SessionDuration, nil
+	return result, nil
 }
 
 // GetVisitorsByDevice queries ClickHouse for unique visitor counts grouped by

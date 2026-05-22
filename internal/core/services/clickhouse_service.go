@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"math"
 	"net/http"
 	"strconv"
@@ -70,9 +69,6 @@ func (s *ClickHouseService) InsertEvent(timestamp, event, userID, sessionID, dev
 	if err := s.execute(query); err != nil {
 		return err
 	}
-
-	log.Printf("[ClickHouse] Inserted event: timestamp=%s event=%s user_id=%s session_id=%s device_type=%s properties=%s",
-		timestamp, event, userID, sessionID, deviceType, row.Properties)
 
 	return nil
 }

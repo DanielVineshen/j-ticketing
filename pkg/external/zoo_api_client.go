@@ -85,7 +85,12 @@ func (c *ZooAPIClient) GetToken() (string, error) {
 	data.Set("username", c.username)
 	data.Set("password", c.password)
 
-	req, err := http.NewRequest("POST", c.baseURL+c.tokenEndpoint, strings.NewReader(data.Encode()))
+	encoded := data.Encode()
+	fmt.Println("URL:", c.baseURL+c.tokenEndpoint)
+	fmt.Println("BODY:", encoded)
+
+	req, err := http.NewRequest("POST", c.baseURL+c.tokenEndpoint, strings.NewReader(encoded))
+
 	if err != nil {
 		return "", fmt.Errorf("failed to create token request: %w", err)
 	}

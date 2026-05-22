@@ -627,12 +627,15 @@ func fillMissingDates(trend []dto.UniqueVisitorsTrend, startDate, endDate string
 	return filled
 }
 
+// GetPeakTimeAnalysis queries ClickHouse for average sessions per hour-of-day.
+// Falls back to an empty 24-hour response on error.
 func (s *VisitorAnalyticsService) GetPeakTimeAnalysis(startDate, endDate string) (*dto.PeakTimeAnalysisResponse, error) {
-	result, err := s.ProcessAllAnalytics(startDate, endDate)
+	result, err := s.clickHouseService.QueryPeakTimeAnalysis(startDate, endDate)
 	if err != nil {
-		return nil, err
+		log.Printf("[VisitorAnalytics] ClickHouse peak time query failed: %v", err)
+		return s.getEmptyPeakTimeResponse(), nil
 	}
-	return result.PeakTime, nil
+	return result, nil
 }
 
 func (s *VisitorAnalyticsService) GetPeakDayAnalysis(startDate, endDate string) (*dto.PeakDayAnalysisResponse, error) {

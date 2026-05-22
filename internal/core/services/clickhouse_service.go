@@ -132,6 +132,78 @@ FORMAT JSON
 	}, nil
 }
 
+// ---- Query: Peak Time Analysis ---------------------------------------------
+
+// QueryPeakTimeAnalysis returns average sessions per hour-of-day over the date
+// range. All 24 hours are always present (zero-filled). PeakTime is the hour
+// with the highest totalVisitors.
+func (s *ClickHouseService) QueryPeakTimeAnalysis(startDate, endDate string) (*dto.PeakTimeAnalysisResponse, error) {
+	startDT := startDate + " 00:00:00"
+	endDT := endDate + " 23:59:59"
+
+	query := fmt.Sprintf(`
+SELECT
+    formatDateTime(hour_bucket, '%%H:00') AS time,
+    round(avg(hourly_sessions), 2) AS totalVisitors
+FROM (
+    SELECT
+        toStartOfHour(timestamp) AS hour_bucket,
+        uniq(session_id) AS hourly_sessions
+    FROM analytics.events
+    WHERE timestamp >= toDateTime('%s')
+      AND timestamp <= toDateTime('%s')
+    GROUP BY hour_bucket
+)
+GROUP BY toHour(hour_bucket), time
+ORDER BY toHour(hour_bucket)
+FORMAT JSON
+`, startDT, endDT)
+
+	body, err := s.query(query)
+	if err != nil {
+		return nil, err
+	}
+
+	var chResp struct {
+		Data []struct {
+			Time          string  `json:"time"`
+			TotalVisitors float64 `json:"totalVisitors"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &chResp); err != nil {
+		return nil, fmt.Errorf("failed to parse clickhouse response: %w", err)
+	}
+
+	// Index by hour string.
+	byHour := make(map[string]int, len(chResp.Data))
+	for _, row := range chResp.Data {
+		byHour[row.Time] = int(math.Round(row.TotalVisitors))
+	}
+
+	// Build full 24-hour trend and find peak.
+	peakTime := "00:00"
+	peakCount := 0
+	var trend []dto.PeakTimeTrend
+
+	for i := 0; i < 24; i++ {
+		timeStr := fmt.Sprintf("%02d:00", i)
+		count := byHour[timeStr]
+		trend = append(trend, dto.PeakTimeTrend{
+			Time:          timeStr,
+			TotalVisitors: count,
+		})
+		if count > peakCount {
+			peakCount = count
+			peakTime = timeStr
+		}
+	}
+
+	return &dto.PeakTimeAnalysisResponse{
+		PeakTime:      peakTime,
+		PeakTimeTrend: trend,
+	}, nil
+}
+
 // ---- Query: Average Session Duration ---------------------------------------
 
 // QueryAverageSessionDuration returns per-day average session duration in seconds,

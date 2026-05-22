@@ -168,10 +168,12 @@ func main() {
 	tempoUsername := os.Getenv("TEMPO_USERNAME")
 	tempoPassword := os.Getenv("TEMPO_PASSWORD")
 
+	clickHouseService := service.NewClickHouseService(cfg)
 	visitorAnalyticsService := service.NewVisitorAnalyticsService(
 		tempoBaseURL,
 		tempoUsername,
 		tempoPassword,
+		clickHouseService,
 	)
 
 	adminService := service.NewAdminServiceExtended(adminRepo, tokenRepo)
@@ -208,6 +210,7 @@ func main() {
 	reportHandler := handlers.NewReportHandler(reportService)
 	railMenuHandler := handlers.NewRailMenuHandler(railMenuService, notificationService)
 	adTicketHandler := handlers.NewAdvertisingTicketHandler(adTicketService, notificationService)
+	postAnalyticsHandler := handlers.NewPostAnalyticsHandler(clickHouseService)
 
 	// Create Fiber app with adapted error handler for slog
 	app := fiber.New(fiber.Config{
@@ -247,6 +250,7 @@ func main() {
 	routes.SetupRailMenuRoutes(app, railMenuHandler, jwtService)
 	routes.SetupHealthRoutes(app)
 	routes.SetupAdvertisingTicketRoutes(app, adTicketHandler, jwtService)
+	routes.SetupPostAnalyticsRoutes(app, postAnalyticsHandler)
 
 	// Start server
 	addr := fmt.Sprintf(":%s", cfg.Server.CorePort)

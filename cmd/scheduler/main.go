@@ -100,10 +100,13 @@ func main() {
 	}
 	tempoUsername := os.Getenv("TEMPO_USERNAME")
 	tempoPassword := os.Getenv("TEMPO_PASSWORD")
+
+	clickHouseService := service.NewClickHouseService(cfg)
 	visitorAnalyticsService := service.NewVisitorAnalyticsService(
 		tempoBaseURL,
 		tempoUsername,
 		tempoPassword,
+		clickHouseService,
 	)
 
 	// Initialize services

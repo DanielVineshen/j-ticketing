@@ -69,6 +69,14 @@ type Config struct {
 	Email EmailConfig
 	// Zoo API configuration
 	ZooAPI ZooAPIConfig
+	// ClickHouse configuration
+	ClickHouse ClickHouseConfig
+}
+
+type ClickHouseConfig struct {
+	URL      string
+	Username string
+	Password string
 }
 
 // LoadConfig loads configuration from environment variables
@@ -148,6 +156,11 @@ func LoadConfig() (*Config, error) {
 	//config.ZooAPI.ZooBaseURL = zooBaseURL
 	//config.ZooAPI.Username = getEnv("ZOO_API_USERNAME", "")
 	//config.ZooAPI.Password = getEnv("ZOO_API_PASSWORD", "")
+
+	// ClickHouse config
+	config.ClickHouse.URL = getEnv("CLICKHOUSE_BASE_URL", "https://clickhouse.kcake.tv")
+	config.ClickHouse.Username = getEnv("CLICKHOUSE_USERNAME", "analytics")
+	config.ClickHouse.Password = getEnv("CLICKHOUSE_PASSWORD", "")
 
 	return config, nil
 }

@@ -24,10 +24,11 @@ type VisitorAnalyticsService struct {
 	username     string
 	password     string
 	// Add HTTP client with connection pooling
-	httpClient *http.Client
+	httpClient        *http.Client
+	clickHouseService *ClickHouseService
 }
 
-func NewVisitorAnalyticsService(tempoBaseURL, username, password string) *VisitorAnalyticsService {
+func NewVisitorAnalyticsService(tempoBaseURL, username, password string, clickHouseService *ClickHouseService) *VisitorAnalyticsService {
 	// Configure HTTP client with connection pooling and timeouts
 	transport := &http.Transport{
 		MaxIdleConns:        100,
@@ -44,10 +45,11 @@ func NewVisitorAnalyticsService(tempoBaseURL, username, password string) *Visito
 	}
 
 	return &VisitorAnalyticsService{
-		tempoBaseURL: tempoBaseURL,
-		username:     username,
-		password:     password,
-		httpClient:   client,
+		tempoBaseURL:      tempoBaseURL,
+		username:          username,
+		password:          password,
+		httpClient:        client,
+		clickHouseService: clickHouseService,
 	}
 }
 
@@ -584,12 +586,95 @@ func (s *VisitorAnalyticsService) GetNewVsReturningVisitors(startDate, endDate s
 }
 
 func (s *VisitorAnalyticsService) GetTotalUniqueVisitors(startDate, endDate string) (*dto.TotalUniqueVisitorsResponse, error) {
-	result, err := s.ProcessAllAnalytics(startDate, endDate)
+	result, err := s.clickHouseService.QueryUniqueVisitors(startDate, endDate)
 	if err != nil {
-		return nil, err
+		log.Printf("[VisitorAnalytics] ClickHouse unique visitors query failed: %v", err)
+		return s.getEmptyUniqueVisitorsResponse(startDate, endDate), nil
 	}
-	return result.UniqueVisitors, nil
+
+	// ClickHouse only returns rows that have data; fill in missing dates with 0
+	// so the trend array always covers the full requested range.
+	result.UniqueVisitorsTrend = fillMissingDates(result.UniqueVisitorsTrend, startDate, endDate)
+
+	return result, nil
 }
+
+func fillMissingDates(trend []dto.UniqueVisitorsTrend, startDate, endDate string) []dto.UniqueVisitorsTrend {
+	// Index existing data by date for O(1) lookup
+	existing := make(map[string]int, len(trend))
+	for _, t := range trend {
+		existing[t.Date] = t.UniqueVisitors
+	}
+
+	start, _ := time.Parse(utils.DateOnlyFormat, startDate)
+	end, _ := time.Parse(utils.DateOnlyFormat, endDate)
+
+	var filled []dto.UniqueVisitorsTrend
+	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
+		dateStr := d.Format(utils.DateOnlyFormat)
+		filled = append(filled, dto.UniqueVisitorsTrend{
+			Date:           dateStr,
+			UniqueVisitors: existing[dateStr], // 0 if absent
+		})
+	}
+
+	return filled
+}
+
+//// queryClickHouseOnlineNow fetches the count of unique IPs active in the last 5 minutes from ClickHouse.
+//func (s *VisitorAnalyticsService) queryClickHouseOnlineNow() (int, error) {
+//	query := `
+//SELECT
+//    uniq(client_ip) AS online_now
+//FROM analytics.access_logs
+//WHERE timestamp >= now() - INTERVAL 5 MINUTE
+//FORMAT JSON
+//`
+//	req, err := http.NewRequest("POST", s.clickhouseBaseURL, strings.NewReader(query))
+//	if err != nil {
+//		return 0, fmt.Errorf("failed to create ClickHouse request: %w", err)
+//	}
+//
+//	if s.clickhouseUsername != "" {
+//		req.SetBasicAuth(s.clickhouseUsername, s.clickhousePassword)
+//	}
+//	req.Header.Set("Content-Type", "text/plain")
+//
+//	resp, err := s.httpClient.Do(req)
+//	if err != nil {
+//		return 0, fmt.Errorf("failed to query ClickHouse: %w", err)
+//	}
+//	defer resp.Body.Close()
+//
+//	body, err := io.ReadAll(resp.Body)
+//	if err != nil {
+//		return 0, fmt.Errorf("failed to read ClickHouse response: %w", err)
+//	}
+//
+//	if resp.StatusCode != http.StatusOK {
+//		return 0, fmt.Errorf("ClickHouse returned status %d: %s", resp.StatusCode, string(body))
+//	}
+//
+//	var chResp struct {
+//		Data []struct {
+//			OnlineNow string `json:"online_now"`
+//		} `json:"data"`
+//	}
+//	if err := json.Unmarshal(body, &chResp); err != nil {
+//		return 0, fmt.Errorf("failed to parse ClickHouse response: %w", err)
+//	}
+//
+//	if len(chResp.Data) == 0 {
+//		return 0, nil
+//	}
+//
+//	count, err := strconv.Atoi(chResp.Data[0].OnlineNow)
+//	if err != nil {
+//		return 0, fmt.Errorf("failed to parse online_now value %q: %w", chResp.Data[0].OnlineNow, err)
+//	}
+//
+//	return count, nil
+//}
 
 func (s *VisitorAnalyticsService) GetPeakTimeAnalysis(startDate, endDate string) (*dto.PeakTimeAnalysisResponse, error) {
 	result, err := s.ProcessAllAnalytics(startDate, endDate)

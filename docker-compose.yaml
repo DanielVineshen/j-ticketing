@@ -121,6 +121,10 @@ services:
       TEMPO_USERNAME: $TEMPO_USERNAME
       TEMPO_PASSWORD: $TEMPO_PASSWORD
 
+      CLICKHOUSE_BASE_URL: $CLICKHOUSE_BASE_URL
+      CLICKHOUSE_USERNAME: $CLICKHOUSE_USERNAME
+      CLICKHOUSE_PASSWORD: $CLICKHOUSE_PASSWORD
+
   # ─────────────────────────────────────────────
   # Scheduler Server
   # ─────────────────────────────────────────────

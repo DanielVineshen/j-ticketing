@@ -132,6 +132,99 @@ FORMAT JSON
 	}, nil
 }
 
+// ---- Query: Peak Day Analysis ----------------------------------------------
+
+// QueryPeakDayAnalysis returns average sessions per day-of-week over the date
+// range. All 7 days are always present (ClickHouse handles zero-fill via LEFT JOIN).
+// PeakDay is the day with the highest totalVisitors.
+func (s *ClickHouseService) QueryPeakDayAnalysis(startDate, endDate string) (*dto.PeakDayAnalysisResponse, error) {
+	startDT := startDate + " 00:00:00"
+	endDT := endDate + " 23:59:59"
+
+	query := fmt.Sprintf(`
+WITH
+days AS (
+    SELECT arrayJoin([
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+        'Sunday'
+    ]) AS day_name
+),
+daily_data AS (
+    SELECT
+        toDayOfWeek(day_bucket) AS weekday_num,
+        ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][toDayOfWeek(day_bucket)] AS day_name,
+        round(avg(daily_sessions), 2) AS totalVisitors
+    FROM (
+        SELECT
+            toDate(timestamp) AS day_bucket,
+            uniq(session_id) AS daily_sessions
+        FROM analytics.events
+        WHERE timestamp >= toDateTime('%s')
+          AND timestamp <= toDateTime('%s')
+        GROUP BY day_bucket
+    )
+    GROUP BY weekday_num, day_name
+)
+SELECT
+    days.day_name AS time,
+    ifNull(daily_data.totalVisitors, 0) AS totalVisitors
+FROM days
+LEFT JOIN daily_data
+ON days.day_name = daily_data.day_name
+ORDER BY indexOf([
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday'
+], days.day_name)
+FORMAT JSON
+`, startDT, endDT)
+
+	body, err := s.query(query)
+	if err != nil {
+		return nil, err
+	}
+
+	var chResp struct {
+		Data []struct {
+			Time          string  `json:"time"`
+			TotalVisitors float64 `json:"totalVisitors"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &chResp); err != nil {
+		return nil, fmt.Errorf("failed to parse clickhouse response: %w", err)
+	}
+
+	peakDay := "Monday"
+	peakCount := -1
+	var trend []dto.PeakDayTrend
+
+	for _, row := range chResp.Data {
+		count := int(math.Round(row.TotalVisitors))
+		trend = append(trend, dto.PeakDayTrend{
+			Time:          row.Time,
+			TotalVisitors: count,
+		})
+		if count > peakCount {
+			peakCount = count
+			peakDay = row.Time
+		}
+	}
+
+	return &dto.PeakDayAnalysisResponse{
+		PeakDay:      peakDay,
+		PeakDayTrend: trend,
+	}, nil
+}
+
 // ---- Query: Peak Time Analysis ---------------------------------------------
 
 // QueryPeakTimeAnalysis returns average sessions per hour-of-day over the date

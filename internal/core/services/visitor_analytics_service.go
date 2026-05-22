@@ -638,12 +638,15 @@ func (s *VisitorAnalyticsService) GetPeakTimeAnalysis(startDate, endDate string)
 	return result, nil
 }
 
+// GetPeakDayAnalysis queries ClickHouse for average sessions per day-of-week.
+// Falls back to an empty 7-day response on error.
 func (s *VisitorAnalyticsService) GetPeakDayAnalysis(startDate, endDate string) (*dto.PeakDayAnalysisResponse, error) {
-	result, err := s.ProcessAllAnalytics(startDate, endDate)
+	result, err := s.clickHouseService.QueryPeakDayAnalysis(startDate, endDate)
 	if err != nil {
-		return nil, err
+		log.Printf("[VisitorAnalytics] ClickHouse peak day query failed: %v", err)
+		return s.getEmptyPeakDayResponse(), nil
 	}
-	return result.PeakDay, nil
+	return result, nil
 }
 
 // GetAverageSessionDuration queries ClickHouse for per-day average session

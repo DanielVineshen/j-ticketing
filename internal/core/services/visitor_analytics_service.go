@@ -576,15 +576,21 @@ type AllAnalyticsResult struct {
 	DeviceAnalysis  *dto.VisitorsByDeviceResponse
 }
 
-// Individual method implementations using cached processing
+// GetNewVsReturningVisitors queries ClickHouse for new and returning visitor
+// counts per day, filtered to the requested date range.
+// Falls back to an empty response on error.
 func (s *VisitorAnalyticsService) GetNewVsReturningVisitors(startDate, endDate string) (*dto.NewVsReturningVisitorsResponse, error) {
-	result, err := s.ProcessAllAnalytics(startDate, endDate)
+	result, err := s.clickHouseService.QueryNewVsReturningVisitors(startDate, endDate)
 	if err != nil {
-		return nil, err
+		log.Printf("[VisitorAnalytics] ClickHouse new vs returning query failed: %v", err)
+		return s.getEmptyNewVsReturningResponse(startDate, endDate), nil
 	}
-	return result.NewVsReturning, nil
+	return result, nil
 }
 
+// GetTotalUniqueVisitors queries ClickHouse for per-day unique visitor counts
+// and returns a response with the same JSON shape as before.
+// Falls back to an empty response (with every date in range = 0) on error.
 func (s *VisitorAnalyticsService) GetTotalUniqueVisitors(startDate, endDate string) (*dto.TotalUniqueVisitorsResponse, error) {
 	result, err := s.clickHouseService.QueryUniqueVisitors(startDate, endDate)
 	if err != nil {
@@ -621,61 +627,6 @@ func fillMissingDates(trend []dto.UniqueVisitorsTrend, startDate, endDate string
 	return filled
 }
 
-//// queryClickHouseOnlineNow fetches the count of unique IPs active in the last 5 minutes from ClickHouse.
-//func (s *VisitorAnalyticsService) queryClickHouseOnlineNow() (int, error) {
-//	query := `
-//SELECT
-//    uniq(client_ip) AS online_now
-//FROM analytics.access_logs
-//WHERE timestamp >= now() - INTERVAL 5 MINUTE
-//FORMAT JSON
-//`
-//	req, err := http.NewRequest("POST", s.clickhouseBaseURL, strings.NewReader(query))
-//	if err != nil {
-//		return 0, fmt.Errorf("failed to create ClickHouse request: %w", err)
-//	}
-//
-//	if s.clickhouseUsername != "" {
-//		req.SetBasicAuth(s.clickhouseUsername, s.clickhousePassword)
-//	}
-//	req.Header.Set("Content-Type", "text/plain")
-//
-//	resp, err := s.httpClient.Do(req)
-//	if err != nil {
-//		return 0, fmt.Errorf("failed to query ClickHouse: %w", err)
-//	}
-//	defer resp.Body.Close()
-//
-//	body, err := io.ReadAll(resp.Body)
-//	if err != nil {
-//		return 0, fmt.Errorf("failed to read ClickHouse response: %w", err)
-//	}
-//
-//	if resp.StatusCode != http.StatusOK {
-//		return 0, fmt.Errorf("ClickHouse returned status %d: %s", resp.StatusCode, string(body))
-//	}
-//
-//	var chResp struct {
-//		Data []struct {
-//			OnlineNow string `json:"online_now"`
-//		} `json:"data"`
-//	}
-//	if err := json.Unmarshal(body, &chResp); err != nil {
-//		return 0, fmt.Errorf("failed to parse ClickHouse response: %w", err)
-//	}
-//
-//	if len(chResp.Data) == 0 {
-//		return 0, nil
-//	}
-//
-//	count, err := strconv.Atoi(chResp.Data[0].OnlineNow)
-//	if err != nil {
-//		return 0, fmt.Errorf("failed to parse online_now value %q: %w", chResp.Data[0].OnlineNow, err)
-//	}
-//
-//	return count, nil
-//}
-
 func (s *VisitorAnalyticsService) GetPeakTimeAnalysis(startDate, endDate string) (*dto.PeakTimeAnalysisResponse, error) {
 	result, err := s.ProcessAllAnalytics(startDate, endDate)
 	if err != nil {
@@ -700,12 +651,16 @@ func (s *VisitorAnalyticsService) GetAverageSessionDuration(startDate, endDate s
 	return result.SessionDuration, nil
 }
 
+// GetVisitorsByDevice queries ClickHouse for unique visitor counts grouped by
+// device type, filtered to the requested date range.
+// Falls back to an empty response on error.
 func (s *VisitorAnalyticsService) GetVisitorsByDevice(startDate, endDate string) (*dto.VisitorsByDeviceResponse, error) {
-	result, err := s.ProcessAllAnalytics(startDate, endDate)
+	result, err := s.clickHouseService.QueryVisitorsByDevice(startDate, endDate)
 	if err != nil {
-		return nil, err
+		log.Printf("[VisitorAnalytics] ClickHouse visitors-by-device query failed: %v", err)
+		return s.getEmptyDeviceResponse(), nil
 	}
-	return result.DeviceAnalysis, nil
+	return result, nil
 }
 
 // Helper methods (keeping existing implementations)

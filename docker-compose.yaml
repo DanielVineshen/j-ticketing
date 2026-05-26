@@ -10,8 +10,6 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     container_name: jticketing.postgres
-    networks:
-      - zitadel_internal
     ports:
       - '5432:5432'
     environment:
@@ -42,8 +40,6 @@ services:
     container_name: jticketing.core
     ports:
       - '18080:18080'
-    networks:
-      - zitadel_internal
     depends_on:
       - postgres
       - redis
@@ -125,8 +121,6 @@ services:
     platform: linux/amd64
     restart: unless-stopped
     container_name: jticketing.scheduler
-    networks:
-      - zitadel_internal
     ports:
       - '8081:8081'
     depends_on:
@@ -195,8 +189,6 @@ services:
       dockerfile: Dockerfile.zitadel
     platform: linux/amd64
     container_name: jticketing.zitadel-migration
-    networks:
-      - zitadel_internal
     depends_on:
       - postgres
     environment:
@@ -205,19 +197,13 @@ services:
       DB_USER: $DB_USER
       DB_PASSWORD: $DB_PASSWORD
       DB_NAME: $DB_NAME
-      ZITADEL_BASE_URL: $ZITADEL_BASE_URL
-      ZITADEL_PAT: $ZITADEL_PAT
       ZITADEL_ORG_ID: $ZITADEL_ORG_ID
       MIGRATE_ADMINS: ${MIGRATE_ADMINS:-true}
       MIGRATE_CUSTOMERS: ${MIGRATE_CUSTOMERS:-false}
-      BATCH_DELAY_MS: ${BATCH_DELAY_MS:-100}
+      BATCH_DELAY_MS: ${BATCH_DELAY_MS:-10}
+      AUTHAPI_BASE_URL: $AUTHAPI_BASE_URL
     profiles:
       - migration
 
 volumes:
   postgres_data:
-
-networks:
-  zitadel_internal:
-    external: true
-    name: playtelly_internal

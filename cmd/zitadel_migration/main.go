@@ -37,48 +37,34 @@ type Customer struct {
 	ZitadelId *string
 }
 
-// ── Zitadel API types ─────────────────────────────────────────────────────────
+// ── API types ─────────────────────────────────────────────────────────────────
 
-type ZitadelCreateUserRequest struct {
-	Username       string       `json:"username"`
-	Human          ZitadelHuman `json:"human"`
-	OrganizationID string       `json:"organizationId"`
+type ImportUserRequest struct {
+	HashedPassword string `json:"hashedPassword,omitempty"`
+	Email          string `json:"email"`
+	Username       string `json:"username"`
+	OrganizationID string `json:"organizationId"`
+	GivenName      string `json:"givenName"`
+	FamilyName     string `json:"familyName"`
 }
 
-type ZitadelHuman struct {
-	HashedPassword *ZitadelHashedPassword `json:"hashedPassword,omitempty"`
-	Profile        ZitadelProfile         `json:"profile"`
-	Email          ZitadelEmail           `json:"email"`
-}
-
-type ZitadelHashedPassword struct {
-	Hash           string `json:"hash"`
-	ChangeRequired bool   `json:"changeRequired"`
-}
-
-type ZitadelProfile struct {
-	GivenName   string `json:"givenName"`
-	FamilyName  string `json:"familyName"`
-	DisplayName string `json:"displayName"`
-}
-
-type ZitadelEmail struct {
-	Email      string `json:"email"`
-	IsVerified bool   `json:"isVerified"`
-}
-
-type ZitadelCreateUserResponse struct {
+type ImportUserResponseData struct {
 	ID           string `json:"id"`
 	CreationDate string `json:"creationDate"`
+}
+
+type ImportUserResponse struct {
+	Data    ImportUserResponseData `json:"data"`
+	Message string                 `json:"message"`
 }
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
 type Config struct {
 	DBDSN            string
-	ZitadelBaseURL   string
-	ZitadelPAT       string
-	ZitadelOrgID     string
+	APIBaseURL       string
+	APIToken         string
+	OrgID            string
 	MigrateAdmins    bool
 	MigrateCustomers bool
 	BatchDelayMs     int
@@ -96,9 +82,8 @@ func loadConfig() Config {
 			getEnv("DB_PASSWORD", ""),
 			getEnv("DB_NAME", "ticketing"),
 		),
-		ZitadelBaseURL:   strings.TrimRight(getEnv("ZITADEL_BASE_URL", "http://localhost:8080"), "/"),
-		ZitadelPAT:       getEnv("ZITADEL_PAT", ""),
-		ZitadelOrgID:     getEnv("ZITADEL_ORG_ID", ""),
+		APIBaseURL:       strings.TrimRight(getEnv("AUTHAPI_BASE_URL", "http://localhost:3000"), "/"),
+		OrgID:            getEnv("ZITADEL_ORG_ID", ""),
 		MigrateAdmins:    getEnvBool("MIGRATE_ADMINS", true),
 		MigrateCustomers: getEnvBool("MIGRATE_CUSTOMERS", true),
 		BatchDelayMs:     getEnvInt("BATCH_DELAY_MS", 100),
@@ -134,8 +119,8 @@ func (s *MigrationSummary) print(label string) {
 func main() {
 	cfg := loadConfig()
 
-	if cfg.ZitadelPAT == "" || cfg.ZitadelOrgID == "" {
-		log.Fatal("ZITADEL_PAT and ZITADEL_ORG_ID must be set")
+	if cfg.OrgID == "" {
+		log.Fatal("ORG_ID must be set")
 	}
 
 	db, err := connectWithRetry(cfg.DBDSN, 10)
@@ -218,30 +203,16 @@ func migrateAdmins(db *sql.DB, client *http.Client, cfg Config) MigrationSummary
 
 		givenName, familyName := splitName(a.FullName)
 
-		req := ZitadelCreateUserRequest{
+		req := ImportUserRequest{
+			HashedPassword: a.Password,
+			Email:          a.Email,
 			Username:       a.Username,
-			OrganizationID: cfg.ZitadelOrgID,
-			Human: ZitadelHuman{
-				Profile: ZitadelProfile{
-					GivenName:   givenName,
-					FamilyName:  familyName,
-					DisplayName: a.Username,
-				},
-				Email: ZitadelEmail{
-					Email:      a.Email,
-					IsVerified: true,
-				},
-			},
+			OrganizationID: cfg.OrgID,
+			GivenName:      givenName,
+			FamilyName:     familyName,
 		}
 
-		if a.Password != "" {
-			req.Human.HashedPassword = &ZitadelHashedPassword{
-				Hash:           a.Password,
-				ChangeRequired: false,
-			}
-		}
-
-		zitadelID, err := createZitadelUser(client, cfg, req)
+		zitadelID, err := importUser(client, cfg, req)
 		if err != nil {
 			msg := fmt.Sprintf("admin_id=%d email=%s: %v", a.AdminId, a.Email, err)
 			log.Printf("✗ Failed: %s", msg)
@@ -249,7 +220,7 @@ func migrateAdmins(db *sql.DB, client *http.Client, cfg Config) MigrationSummary
 			summary.Failures = append(summary.Failures, msg)
 		} else {
 			if err := setZitadelID(db, "admin", "admin_id", strconv.FormatUint(uint64(a.AdminId), 10), zitadelID); err != nil {
-				log.Printf("✗ Saved to Zitadel but failed to write zitadel_id for admin_id=%d: %v", a.AdminId, err)
+				log.Printf("✗ Saved but failed to write zitadel_id for admin_id=%d: %v", a.AdminId, err)
 			} else {
 				summary.Success++
 				fmt.Printf("  ✓ Admin %d (%s) → %s\n", a.AdminId, a.Email, zitadelID)
@@ -295,29 +266,19 @@ func migrateCustomers(db *sql.DB, client *http.Client, cfg Config) MigrationSumm
 
 		givenName, familyName := splitName(c.FullName)
 
-		req := ZitadelCreateUserRequest{
+		req := ImportUserRequest{
+			Email:          c.Email,
 			Username:       c.Email,
-			OrganizationID: cfg.ZitadelOrgID,
-			Human: ZitadelHuman{
-				Profile: ZitadelProfile{
-					GivenName:  givenName,
-					FamilyName: familyName,
-				},
-				Email: ZitadelEmail{
-					Email:      c.Email,
-					IsVerified: true,
-				},
-			},
+			OrganizationID: cfg.OrgID,
+			GivenName:      givenName,
+			FamilyName:     familyName,
 		}
 
 		if c.Password.Valid && c.Password.String != "" {
-			req.Human.HashedPassword = &ZitadelHashedPassword{
-				Hash:           c.Password.String,
-				ChangeRequired: false,
-			}
+			req.HashedPassword = c.Password.String
 		}
 
-		zitadelID, err := createZitadelUser(client, cfg, req)
+		zitadelID, err := importUser(client, cfg, req)
 		if err != nil {
 			msg := fmt.Sprintf("cust_id=%s email=%s: %v", c.CustId, c.Email, err)
 			log.Printf("✗ Failed: %s", msg)
@@ -325,7 +286,7 @@ func migrateCustomers(db *sql.DB, client *http.Client, cfg Config) MigrationSumm
 			summary.Failures = append(summary.Failures, msg)
 		} else {
 			if err := setZitadelID(db, "customer", "cust_id", c.CustId, zitadelID); err != nil {
-				log.Printf("✗ Saved to Zitadel but failed to write zitadel_id for cust_id=%s: %v", c.CustId, err)
+				log.Printf("✗ Saved but failed to write zitadel_id for cust_id=%s: %v", c.CustId, err)
 			} else {
 				summary.Success++
 				fmt.Printf("  ✓ Customer %s (%s) → %s\n", c.CustId, c.Email, zitadelID)
@@ -338,21 +299,23 @@ func migrateCustomers(db *sql.DB, client *http.Client, cfg Config) MigrationSumm
 	return summary
 }
 
-// ── Zitadel API ───────────────────────────────────────────────────────────────
+// ── API call ──────────────────────────────────────────────────────────────────
 
-func createZitadelUser(client *http.Client, cfg Config, req ZitadelCreateUserRequest) (string, error) {
+func importUser(client *http.Client, cfg Config, req ImportUserRequest) (string, error) {
 	body, err := json.Marshal(req)
 	if err != nil {
 		return "", fmt.Errorf("marshal error: %w", err)
 	}
 
-	httpReq, err := http.NewRequest(http.MethodPost, cfg.ZitadelBaseURL+"/v2/users/new", bytes.NewReader(body))
+	httpReq, err := http.NewRequest(http.MethodPost, cfg.APIBaseURL+"/api/auth/import", bytes.NewReader(body))
 	if err != nil {
 		return "", fmt.Errorf("request build error: %w", err)
 	}
 
 	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("Authorization", "Bearer "+cfg.ZitadelPAT)
+	if cfg.APIToken != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+cfg.APIToken)
+	}
 
 	resp, err := client.Do(httpReq)
 	if err != nil {
@@ -363,19 +326,19 @@ func createZitadelUser(client *http.Client, cfg Config, req ZitadelCreateUserReq
 	respBody, _ := io.ReadAll(resp.Body)
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-		return "", fmt.Errorf("zitadel returned %d: %s", resp.StatusCode, string(respBody))
+		return "", fmt.Errorf("api returned %d: %s", resp.StatusCode, string(respBody))
 	}
 
-	var result ZitadelCreateUserResponse
+	var result ImportUserResponse
 	if err := json.Unmarshal(respBody, &result); err != nil {
 		return "", fmt.Errorf("unmarshal error: %w", err)
 	}
 
-	if result.ID == "" {
+	if result.Data.ID == "" {
 		return "", fmt.Errorf("empty ID in response: %s", string(respBody))
 	}
 
-	return result.ID, nil
+	return result.Data.ID, nil
 }
 
 // ── DB helpers ────────────────────────────────────────────────────────────────

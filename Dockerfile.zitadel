@@ -1,0 +1,16 @@
+# Dockerfile.migration
+FROM golang:1.24-alpine AS builder
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+RUN CGO_ENABLED=0 GOOS=linux go build -a -o zitadel-migration ./cmd/zitadel_migration
+
+FROM alpine:3.19
+WORKDIR /app
+COPY --from=builder /app/zitadel-migration .
+
+CMD ["./zitadel-migration"]

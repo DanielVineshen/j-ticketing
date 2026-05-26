@@ -8,6 +8,7 @@ require (
 	github.com/gofiber/fiber/v2 v2.52.8
 	github.com/golang-jwt/jwt/v5 v5.2.2
 	github.com/jung-kurt/gofpdf v1.16.2
+	github.com/lib/pq v1.10.9
 	github.com/redis/go-redis/v9 v9.19.0
 	github.com/xuri/excelize/v2 v2.9.1
 	gorm.io/driver/postgres v1.6.0

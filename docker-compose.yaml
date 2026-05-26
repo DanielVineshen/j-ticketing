@@ -3,13 +3,15 @@ version: '3.8'
 services:
 
   # ─────────────────────────────────────────────
-  # Databases (choose one)
+  # Database
   # ─────────────────────────────────────────────
 
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     container_name: jticketing.postgres
+    networks:
+      - zitadel_internal
     ports:
       - '5432:5432'
     environment:
@@ -18,20 +20,6 @@ services:
       POSTGRES_DB: $DB_NAME
     volumes:
       - postgres_data:/var/lib/postgresql/data
-
-  #  mariadb:
-  #    image: mariadb:11
-  #    restart: unless-stopped
-  #    container_name: jticketing.mariadb
-  #    ports:
-  #      - '3306:3306'
-  #    environment:
-  #      MARIADB_USER: $DB_USER
-  #      MARIADB_PASSWORD: $DB_PASSWORD
-  #      MARIADB_DATABASE: $DB_NAME
-  #      MARIADB_ROOT_PASSWORD: $DB_PASSWORD
-  #    volumes:
-  #      - mariadb_data:/var/lib/mysql
 
   redis:
     image: redis:7-alpine
@@ -53,11 +41,12 @@ services:
     restart: unless-stopped
     container_name: jticketing.core
     ports:
-      - '8080:8080'
+      - '18080:18080'
+    networks:
+      - zitadel_internal
     depends_on:
       - postgres
       - redis
-    #      - mariadb
     environment:
       # Server configuration
       SERVER_CORE_PORT: $SERVER_CORE_PORT
@@ -136,6 +125,8 @@ services:
     platform: linux/amd64
     restart: unless-stopped
     container_name: jticketing.scheduler
+    networks:
+      - zitadel_internal
     ports:
       - '8081:8081'
     depends_on:
@@ -198,6 +189,35 @@ services:
       TEMPO_USERNAME: $TEMPO_USERNAME
       TEMPO_PASSWORD: $TEMPO_PASSWORD
 
+  zitadel-migration:
+    build:
+      context: .
+      dockerfile: Dockerfile.zitadel
+    platform: linux/amd64
+    container_name: jticketing.zitadel-migration
+    networks:
+      - zitadel_internal
+    depends_on:
+      - postgres
+    environment:
+      DB_HOST: postgres
+      DB_PORT: $DB_PORT
+      DB_USER: $DB_USER
+      DB_PASSWORD: $DB_PASSWORD
+      DB_NAME: $DB_NAME
+      ZITADEL_BASE_URL: $ZITADEL_BASE_URL
+      ZITADEL_PAT: $ZITADEL_PAT
+      ZITADEL_ORG_ID: $ZITADEL_ORG_ID
+      MIGRATE_ADMINS: ${MIGRATE_ADMINS:-true}
+      MIGRATE_CUSTOMERS: ${MIGRATE_CUSTOMERS:-false}
+      BATCH_DELAY_MS: ${BATCH_DELAY_MS:-100}
+    profiles:
+      - migration
+
 volumes:
   postgres_data:
-#  mariadb_data:
+
+networks:
+  zitadel_internal:
+    external: true
+    name: playtelly_internal

@@ -13,6 +13,7 @@ type AdminRepository interface {
 	FindByID(id uint) (*models.Admin, error)
 	FindByUsername(username string) (*models.Admin, error)
 	FindByEmail(email string) (*models.Admin, error)
+	FindByZitadelID(zitadelID string) (*models.Admin, error)
 	Update(admin *models.Admin) error
 	Delete(id uint) error
 	List() ([]models.Admin, error)
@@ -58,6 +59,16 @@ func (r *adminRepository) FindByUsername(username string) (*models.Admin, error)
 func (r *adminRepository) FindByEmail(email string) (*models.Admin, error) {
 	var admin models.Admin
 	err := r.db.Where("email = ?", email).First(&admin).Error
+	if err != nil {
+		return nil, err
+	}
+	return &admin, nil
+}
+
+// FindByZitadelID finds an admin by their Zitadel user ID
+func (r *adminRepository) FindByZitadelID(zitadelID string) (*models.Admin, error) {
+	var admin models.Admin
+	err := r.db.Where("zitadel_id = ?", zitadelID).First(&admin).Error
 	if err != nil {
 		return nil, err
 	}

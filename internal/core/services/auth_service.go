@@ -2,9 +2,12 @@
 package service
 
 import (
+	"bytes"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	dto "j-ticketing/internal/core/dto/auth"
 	coremodels "j-ticketing/internal/db/models"
 	"j-ticketing/internal/db/repositories"
@@ -12,6 +15,7 @@ import (
 	jwt "j-ticketing/pkg/jwt"
 	util "j-ticketing/pkg/utils"
 	"log"
+	"net/http"
 	"strconv"
 	"time"
 
@@ -44,6 +48,8 @@ type authService struct {
 	emailService    email.EmailService
 	accessTokenTTL  int64
 	refreshTokenTTL int64
+	authAPIBaseURL  string
+	httpClient      *http.Client
 }
 
 func NewAuthService(
@@ -53,6 +59,7 @@ func NewAuthService(
 	tokenRepo repositories.TokenRepository,
 	emailService email.EmailService,
 	accessTokenTTL, refreshTokenTTL int64,
+	authAPIBaseURL string,
 ) AuthService {
 	return &authService{
 		jwtService:      jwtService,
@@ -62,16 +69,94 @@ func NewAuthService(
 		emailService:    emailService,
 		accessTokenTTL:  accessTokenTTL,
 		refreshTokenTTL: refreshTokenTTL,
+		authAPIBaseURL:  authAPIBaseURL,
+		httpClient:      &http.Client{Timeout: 10 * time.Second},
 	}
 }
 
-func (s *authService) LoginAdmin(username, password string) (*dto.TokenResponse, error) {
-	admin, err := s.adminRepo.FindByUsername(username)
+// ── Zitadel login API types ───────────────────────────────────────────────────
+
+type zitadelLoginRequest struct {
+	LoginName string `json:"loginName"`
+	Password  string `json:"password"`
+}
+
+type zitadelLoginUser struct {
+	Email      string `json:"email"`
+	FamilyName string `json:"family_name"`
+	GivenName  string `json:"given_name"`
+	Name       string `json:"name"`
+	OrgID      string `json:"orgId"`
+	OrgName    string `json:"orgName"`
+	Sub        string `json:"sub"` // Zitadel user ID
+}
+
+type zitadelLoginResponse struct {
+	OrgID     string           `json:"orgId"`
+	OrgName   string           `json:"orgName"`
+	SessionID string           `json:"sessionId"`
+	Success   bool             `json:"success"`
+	User      zitadelLoginUser `json:"user"`
+	UserID    string           `json:"userId"`
+}
+
+// ── callLoginAPI calls POST /api/auth/login and returns the Zitadel user ID ──
+
+func (s *authService) callLoginAPI(loginName, password string) (*zitadelLoginResponse, error) {
+	body, err := json.Marshal(zitadelLoginRequest{
+		LoginName: loginName,
+		Password:  password,
+	})
 	if err != nil {
+		return nil, fmt.Errorf("marshal error: %w", err)
+	}
+
+	req, err := http.NewRequest(http.MethodPost, s.authAPIBaseURL+"/api/auth/login", bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("request build error: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("http error: %w", err)
+	}
+	defer resp.Body.Close()
+
+	respBody, _ := io.ReadAll(resp.Body)
+
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		return nil, errors.New("invalid credentials")
 	}
 
-	if err := bcrypt.CompareHashAndPassword([]byte(admin.Password), []byte(password)); err != nil {
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("auth api returned %d: %s", resp.StatusCode, string(respBody))
+	}
+
+	var result zitadelLoginResponse
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return nil, fmt.Errorf("unmarshal error: %w", err)
+	}
+
+	if !result.Success || result.UserID == "" {
+		return nil, errors.New("invalid credentials")
+	}
+
+	return &result, nil
+}
+
+// ── LoginAdmin ────────────────────────────────────────────────────────────────
+
+func (s *authService) LoginAdmin(username, password string) (*dto.TokenResponse, error) {
+	// Verify credentials via Zitadel login API
+	loginResp, err := s.callLoginAPI(username, password)
+	if err != nil {
+		return nil, err
+	}
+
+	// Match returned Zitadel user ID to local admin record
+	admin, err := s.adminRepo.FindByZitadelID(loginResp.UserID)
+	if err != nil {
 		return nil, errors.New("invalid credentials")
 	}
 
@@ -117,8 +202,17 @@ func (s *authService) LoginAdmin(username, password string) (*dto.TokenResponse,
 	}, nil
 }
 
+// ── LoginCustomer ─────────────────────────────────────────────────────────────
+
 func (s *authService) LoginCustomer(email, password string) (*dto.TokenResponse, error) {
-	customer, err := s.customerRepo.FindByEmail(email)
+	// Verify credentials via Zitadel login API (customers use email as loginName)
+	loginResp, err := s.callLoginAPI(email, password)
+	if err != nil {
+		return nil, err
+	}
+
+	// Match returned Zitadel user ID to local customer record
+	customer, err := s.customerRepo.FindByZitadelID(loginResp.UserID)
 	if err != nil {
 		return nil, errors.New("invalid credentials")
 	}
@@ -127,13 +221,9 @@ func (s *authService) LoginCustomer(email, password string) (*dto.TokenResponse,
 		return nil, errors.New("account is disabled")
 	}
 
-	if err := bcrypt.CompareHashAndPassword([]byte(customer.Password.String), []byte(password)); err != nil {
-		return nil, errors.New("invalid credentials")
-	}
-
 	userClaims := &dto.UserClaims{
 		UserID:   customer.CustId,
-		Username: customer.Email, // Using email as username for customers
+		Username: customer.Email,
 		FullName: customer.FullName,
 		UserType: "customer",
 		Role:     "CUSTOMER",
@@ -156,7 +246,7 @@ func (s *authService) LoginCustomer(email, password string) (*dto.TokenResponse,
 		IdentificationNo: customer.IdentificationNo,
 		IsDisabled:       customer.IsDisabled,
 		ContactNo:        customer.ContactNo.String,
-		Role:             userClaims.Role,
+		Role:             "CUSTOMER",
 		FullName:         customer.FullName,
 	}
 
@@ -169,13 +259,14 @@ func (s *authService) LoginCustomer(email, password string) (*dto.TokenResponse,
 	}, nil
 }
 
+// ── Everything below is unchanged ─────────────────────────────────────────────
+
 func (s *authService) ValidateToken(token string) (bool, error) {
 	claims, err := s.jwtService.ValidateToken(token)
 	if err != nil {
 		return false, err
 	}
 
-	// Get the identifier to use for token lookup
 	lookupID := claims.Username
 
 	_, err = s.tokenRepo.FindByUserIdAndAccessToken(lookupID, token)
@@ -193,7 +284,6 @@ func (s *authService) RefreshToken(refreshToken string) (*dto.TokenResponse, err
 		return nil, err
 	}
 
-	// Get the identifier to use for token lookup
 	lookupID := claims.Username
 	fmt.Printf("Refreshing token for user: %s\n", lookupID)
 
@@ -213,7 +303,6 @@ func (s *authService) RefreshToken(refreshToken string) (*dto.TokenResponse, err
 	dbToken.UpdatedAt = time.Now()
 	if err := s.tokenRepo.UpdateToken(dbToken); err != nil {
 		fmt.Printf("Warning: Failed to update token in database: %v\n", err)
-		// Continue anyway since we have generated the new token
 	} else {
 		fmt.Printf("Successfully updated access token for user %s\n", lookupID)
 	}
@@ -272,22 +361,17 @@ func (s *authService) SaveToken(userID, userType, accessToken, refreshToken, ipA
 	count, err := s.tokenRepo.CountByUserId(userID)
 	if err != nil {
 		fmt.Printf("Error counting tokens for user %s: %v\n", userID, err)
-		// Continue anyway since this isn't a critical error
 	}
 
 	fmt.Printf("User %s has %d existing tokens\n", userID, count)
 
-	// If user has 3 or more tokens, delete the oldest one
 	if count >= 3 {
 		oldestToken, err := s.tokenRepo.FindOldestByUserId(userID)
 		if err != nil {
 			fmt.Printf("Error finding oldest token for user %s: %v\n", userID, err)
-			// Continue anyway
 		} else {
-			// Delete the oldest token
 			if err := s.tokenRepo.DeleteToken(oldestToken); err != nil {
 				fmt.Printf("Error deleting oldest token for user %s: %v\n", userID, err)
-				// Continue anyway
 			} else {
 				fmt.Printf("Successfully deleted oldest token (ID: %d) for user %s\n", oldestToken.TokenId, userID)
 			}
@@ -355,7 +439,6 @@ func (s *authService) CreateCustomer(req *dto.CreateCustomerRequest) (*coremodel
 		return nil, fmt.Errorf("failed to create customer: %w", err)
 	}
 
-	// Mask password in the returned object for security
 	customer.Password = sql.NullString{String: "", Valid: false}
 
 	return customer, nil
@@ -364,7 +447,6 @@ func (s *authService) CreateCustomer(req *dto.CreateCustomerRequest) (*coremodel
 func (s *authService) ResetCustomerPassword(email string) (*coremodels.Customer, *dto.PasswordChangeResult, error) {
 	customer, err := s.customerRepo.FindByEmail(email)
 
-	// If customer doesn't exist, return success anyway (security measure)
 	if err != nil {
 		return customer,
 			&dto.PasswordChangeResult{
@@ -393,7 +475,6 @@ func (s *authService) ResetCustomerPassword(email string) (*coremodels.Customer,
 	err = s.emailService.SendPasswordResetEmail(email, newPassword)
 	if err != nil {
 		log.Printf("Failed to send password reset email to %s: %v", email, err)
-		// Continue anyway since the password has been reset
 	}
 
 	return customer,
@@ -406,7 +487,6 @@ func (s *authService) ResetCustomerPassword(email string) (*coremodels.Customer,
 func (s *authService) ResetAdminPassword(email string) (*coremodels.Admin, *dto.PasswordChangeResult, error) {
 	admin, err := s.adminRepo.FindByEmail(email)
 
-	// If customer doesn't exist, return success anyway (security measure)
 	if err != nil {
 		return admin,
 			&dto.PasswordChangeResult{
@@ -435,7 +515,6 @@ func (s *authService) ResetAdminPassword(email string) (*coremodels.Admin, *dto.
 	err = s.emailService.SendPasswordResetEmail(email, newPassword)
 	if err != nil {
 		log.Printf("Failed to send password reset email to %s: %v", email, err)
-		// Continue anyway since the password has been reset
 	}
 
 	return admin,
@@ -444,3 +523,6 @@ func (s *authService) ResetAdminPassword(email string) (*coremodels.Admin, *dto.
 			Message: "If your email exists in our system, you will receive a password reset email shortly.",
 		}, nil
 }
+
+// keep strconv referenced to avoid import error if used elsewhere in build
+var _ = strconv.Itoa

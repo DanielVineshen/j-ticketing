@@ -53,6 +53,7 @@ type Config struct {
 		SchedulerPort   string
 		BackendBaseUrl  string
 		FrontendBaseUrl string
+		AuthAPIBaseUrl  string
 	}
 	// Migration section to control migration behavior
 	Migration struct {
@@ -99,6 +100,7 @@ func LoadConfig() (*Config, error) {
 	config.Server.SchedulerPort = getEnv("SERVER_SCHEDULER_PORT", "8081")
 	config.Server.FrontendBaseUrl = getEnv("FRONTEND_BASE_URL", "http://localhost:3000")
 	config.Server.BackendBaseUrl = getEnv("BASE_URL", "http://localhost:8080")
+	config.Server.AuthAPIBaseUrl = getEnv("AUTHAPI_BASE_URL", "http://localhost:3002")
 
 	// Redis config
 	config.Redis.Host = getEnv("REDIS_HOST", "localhost")

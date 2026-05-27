@@ -15,6 +15,7 @@ type Admin struct {
 	Email      string    `gorm:"column:email;type:varchar(255);not null"`
 	ContactNo  string    `gorm:"column:contact_no;type:varchar(255);not null"`
 	IsDisabled bool      `gorm:"column:is_disabled;type:boolean;default:false;not null"`
+	ZitadelId  *string   `gorm:"column:zitadel_id;type:varchar(255)"`
 	CreatedAt  time.Time `gorm:"column:created_at;not null"`
 	UpdatedAt  time.Time `gorm:"column:updated_at;not null"`
 }

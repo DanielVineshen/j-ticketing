@@ -132,6 +132,7 @@ func main() {
 		emailService,
 		cfg.JWT.AccessTokenTTL,
 		cfg.JWT.RefreshTokenTTL,
+		cfg.Server.AuthAPIBaseUrl,
 	)
 	customerService := service.NewCustomerService(customerRepo, customerLogRepo, redisClient)
 	orderService := service.NewOrderService(

@@ -15,6 +15,7 @@ type Customer struct {
 	FullName         string         `gorm:"column:full_name;type:varchar(255);not null"`
 	ContactNo        sql.NullString `gorm:"column:contact_no;type:varchar(255);null"`
 	IsDisabled       bool           `gorm:"column:is_disabled;type:boolean;default:false;not null"`
+	ZitadelId        *string        `gorm:"column:zitadel_id;type:varchar(255)"`
 	CreatedAt        time.Time      `gorm:"column:created_at;not null"`
 	UpdatedAt        time.Time      `gorm:"column:updated_at;not null"`
 

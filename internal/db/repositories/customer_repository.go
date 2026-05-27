@@ -18,6 +18,7 @@ type CustomerRepository interface {
 	Count(query string) (int64, error)
 	FindByID(id string) (*models.Customer, error)
 	FindByEmail(email string) (*models.Customer, error)
+	FindByZitadelID(zitadelID string) (*models.Customer, error)
 	Update(customer *models.Customer) error
 	Delete(id string) error
 	List() ([]models.Customer, error)
@@ -121,6 +122,16 @@ func (r *customerRepository) FindByID(id string) (*models.Customer, error) {
 func (r *customerRepository) FindByEmail(email string) (*models.Customer, error) {
 	var customer models.Customer
 	err := r.db.Where("email = ?", email).First(&customer).Error
+	if err != nil {
+		return nil, err
+	}
+	return &customer, nil
+}
+
+// FindByZitadelID finds a customer by their Zitadel user ID
+func (r *customerRepository) FindByZitadelID(zitadelID string) (*models.Customer, error) {
+	var customer models.Customer
+	err := r.db.Where("zitadel_id = ?", zitadelID).First(&customer).Error
 	if err != nil {
 		return nil, err
 	}

@@ -316,6 +316,9 @@ func migrateCustomers(db *sql.DB, client *http.Client, cfg Config) MigrationSumm
 				Hash:           c.Password.String,
 				ChangeRequired: false,
 			}
+		} else {
+			summary.Skipped++
+			continue
 		}
 
 		zitadelID, err := createZitadelUser(client, cfg, req)

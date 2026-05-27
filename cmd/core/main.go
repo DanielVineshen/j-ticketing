@@ -220,7 +220,7 @@ func main() {
 	// Middleware
 	app.Use(recover.New())
 	app.Use(cors.New(cors.Config{
-		AllowOrigins:     "https://admin.kcake.tv,https://etiket.kcake.tv,http://localhost:8080,http://localhost:3000,http://localhost:3001,http://139.59.253.119:3002,https://etiket.johor.gov.my,http://stagingetiket.johor.gov.my:3002,https://stg-ticketcms.castis.io,http://stagingetiket.johor.gov.my:3001,https://tiketadmin.johor.gov.my/",
+		AllowOrigins:     "https://admin.kcake.tv,https://etiket.kcake.tv,http://localhost:8080,http://localhost:13000,http://localhost:13001,http://139.59.253.119:3002,https://etiket.johor.gov.my,http://stagingetiket.johor.gov.my:3002,https://stg-ticketcms.castis.io,http://stagingetiket.johor.gov.my:3001,https://tiketadmin.johor.gov.my/",
 		AllowMethods:     "GET,POST,PUT,DELETE",
 		AllowHeaders:     "Origin,Content-Type,Accept,Authorization",
 		AllowCredentials: true,

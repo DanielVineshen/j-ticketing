@@ -18,6 +18,7 @@ func SetupTicketGroupRoutes(app *fiber.App, ticketGroupHandler *handlers.TicketG
 	ticketGroup.Get("/ticketProfile", ticketGroupHandler.GetTicketProfile)
 	ticketGroup.Get("/ticketVariants", ticketGroupHandler.GetTicketVariants)
 	ticketGroup.Get("/ticketAvailability", ticketGroupHandler.GetTicketAvailability)
+	ticketGroup.Get("/ticketServiceTypes", ticketGroupHandler.GetTicketServiceTypes)
 	ticketGroup.Get("/attachment/:uniqueExtension", ticketGroupHandler.GetTicketGroupImage)
 
 	ticketGroup.Post("/", middleware.Protected(jwtService), middleware.HasAnyRole("ADMIN", "SYSADMIN", "MEMBER"), ticketGroupHandler.CreateTicketGroup)

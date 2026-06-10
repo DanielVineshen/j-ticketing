@@ -98,7 +98,7 @@ func loadConfig() Config {
 		),
 		ZitadelBaseURL:   strings.TrimRight(getEnv("ZITADEL_BASE_URL", "http://localhost:8080"), "/"),
 		ZitadelPAT:       getEnv("ZITADEL_PAT", ""),
-		ZitadelOrgID:     getEnv("ZITADEL_ORG_ID", ""),
+		ZitadelOrgID:     getEnv("ZITADEL_MIGRATION_ORG_ID", ""),
 		MigrateAdmins:    getEnvBool("MIGRATE_ADMINS", true),
 		MigrateCustomers: getEnvBool("MIGRATE_CUSTOMERS", true),
 		BatchDelayMs:     getEnvInt("BATCH_DELAY_MS", 100),

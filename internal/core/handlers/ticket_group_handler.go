@@ -93,6 +93,7 @@ func (h *TicketGroupHandler) GetTicketVariants(c *fiber.Ctx) error {
 	// Parse the query parameters
 	ticketGroupIdStr := c.Query("ticketGroupId")
 	date := c.Query("date")
+	serviceType := c.Query("serviceType")
 
 	// Validate the parameters
 	if ticketGroupIdStr == "" {
@@ -104,6 +105,12 @@ func (h *TicketGroupHandler) GetTicketVariants(c *fiber.Ctx) error {
 	if date == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
 			"Missing date parameter", nil,
+		))
+	}
+
+	if serviceType == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			"Missing serviceType parameter", nil,
 		))
 	}
 
@@ -124,7 +131,7 @@ func (h *TicketGroupHandler) GetTicketVariants(c *fiber.Ctx) error {
 	}
 
 	// Get the ticket variants
-	response, err := h.ticketGroupService.GetTicketVariants(uint(ticketGroupId), date)
+	response, err := h.ticketGroupService.GetTicketVariants(uint(ticketGroupId), date, serviceType)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(models.NewBaseErrorResponse(
 			"Failed to get ticket variants: "+err.Error(), nil,
@@ -942,10 +949,11 @@ func (h *TicketGroupHandler) UpdateTicketGroupOrganiserInfo(c *fiber.Ctx) error 
 }
 
 // GetTicketAvailability handles GET requests for ticket availability from the external schedule API.
-// Query params: ticketGroupId (required), date in YYYY-MM-DD format (required)
+// Query params: ticketGroupId (required), date in YYYY-MM-DD format (required), serviceType (required)
 func (h *TicketGroupHandler) GetTicketAvailability(c *fiber.Ctx) error {
 	ticketGroupIdStr := c.Query("ticketGroupId")
 	date := c.Query("date")
+	serviceType := c.Query("serviceType")
 
 	if ticketGroupIdStr == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
@@ -956,6 +964,12 @@ func (h *TicketGroupHandler) GetTicketAvailability(c *fiber.Ctx) error {
 	if date == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
 			"Missing date parameter", nil,
+		))
+	}
+
+	if serviceType == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			"Missing serviceType parameter", nil,
 		))
 	}
 
@@ -973,7 +987,7 @@ func (h *TicketGroupHandler) GetTicketAvailability(c *fiber.Ctx) error {
 		))
 	}
 
-	response, err := h.ticketGroupService.GetTicketAvailability(uint(ticketGroupId), date)
+	response, err := h.ticketGroupService.GetTicketAvailability(uint(ticketGroupId), date, serviceType)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(models.NewBaseErrorResponse(
 			"Failed to get ticket availability: "+err.Error(), nil,
@@ -981,4 +995,31 @@ func (h *TicketGroupHandler) GetTicketAvailability(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(models.NewBaseSuccessResponse(response))
+}
+
+// GetTicketServiceTypes handles GET requests for unique ticket service program types.
+func (h *TicketGroupHandler) GetTicketServiceTypes(c *fiber.Ctx) error {
+	date := c.Query("date")
+
+	if date == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			"Missing date parameter", nil,
+		))
+	}
+
+	_, err := time.Parse("2006-01-02", date)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
+			"Invalid date format. Required format: YYYY-MM-DD", nil,
+		))
+	}
+
+	programIDs, err := h.ticketGroupService.GetTicketServiceTypes(date)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(models.NewBaseErrorResponse(
+			"Failed to get ticket service types: "+err.Error(), nil,
+		))
+	}
+
+	return c.JSON(models.NewBaseSuccessResponse(programIDs))
 }

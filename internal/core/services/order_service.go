@@ -414,7 +414,8 @@ func (s *OrderService) CreateOrder(ticketGroup *models.TicketGroup, custId strin
 	}
 
 	// Retrieve available ticket variants for validation and pricing
-	ticketVariantsResponse, err := s.ticketGroupService.GetTicketVariants(req.TicketGroupId, req.Date)
+	// TODO: serviceType
+	ticketVariantsResponse, err := s.ticketGroupService.GetTicketVariants(req.TicketGroupId, req.Date, "All")
 	if err != nil {
 		return nil, fmt.Errorf("failed to retrieve ticket variants: %w", err)
 	}
@@ -591,7 +592,8 @@ func (s *OrderService) CreateFreeOrder(cust *models.Customer, req *orderDto.Crea
 	}
 
 	// Retrieve available ticket variants for validation and pricing
-	ticketVariantsResponse, err := s.ticketGroupService.GetTicketVariants(req.TicketGroupId, req.Date)
+	// TODO: serviceType
+	ticketVariantsResponse, err := s.ticketGroupService.GetTicketVariants(req.TicketGroupId, req.Date, "All")
 	if err != nil {
 		return nil, fmt.Errorf("failed to retrieve ticket variants: %w", err)
 	}

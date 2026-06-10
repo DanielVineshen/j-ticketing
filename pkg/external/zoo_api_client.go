@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	logger "log/slog"
 	"net/http"
 	"net/url"
@@ -32,6 +33,18 @@ type TokenResponse struct {
 
 // TicketItem represents a ticket item from the Zoo API
 type TicketItem struct {
+	ItemId          string  `json:"ItemId"`
+	UnitPrice       float64 `json:"UnitPrice"`
+	ItemDescription string  `json:"ItemDescription"`
+	ItemDesc1       string  `json:"ItemDesc1"`
+	ItemDesc2       string  `json:"ItemDesc2"`
+	PrintType       string  `json:"PrintType"`
+	Qty             int     `json:"Qty"`
+}
+
+// OnlineItem represents a ticket item returned by the GetOnlineItem endpoint
+type OnlineItem struct {
+	ProgramID       string  `json:"ProgramID"`
 	ItemId          string  `json:"ItemId"`
 	UnitPrice       float64 `json:"UnitPrice"`
 	ItemDescription string  `json:"ItemDescription"`
@@ -121,18 +134,21 @@ func (c *ZooAPIClient) GetToken() (string, error) {
 	return tokenResp.AccessToken, nil
 }
 
-// GetTicketItems gets the ticket items for a specific date
-func (c *ZooAPIClient) GetTicketItems(date string) ([]TicketItem, error) {
+// GetTicketItems gets the ticket items for a specific date and service type.
+// Endpoint: GET /GetOnlineItem?TranDate=<date>&lstrTierType=WEB&lstrProgram=<serviceType>
+func (c *ZooAPIClient) GetTicketItems(date string, serviceType string) ([]TicketItem, error) {
 	// First, get a token
 	token, err := c.GetToken()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get token: %w", err)
 	}
 
-	req, err := http.NewRequest("GET", fmt.Sprintf("%s%s?TranDate=%s", c.baseURL, c.ticketEndpoint, date), nil)
+	req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/ThirdParties/GetOnlineItem?TranDate=%s&lstrTierType=WEB&lstrProgram=%s", c.baseURL, url.QueryEscape(date), url.QueryEscape(serviceType)), nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create ticket items request: %w", err)
 	}
+
+	log.Println("GetTicketItems:", req.URL.String())
 
 	req.Header.Add("Authorization", fmt.Sprintf("Bearer %s", token))
 
@@ -177,6 +193,8 @@ func (c *ZooAPIClient) GetScheduleList(programCd, date string) ([]ScheduleItem, 
 		url.QueryEscape(date),
 	)
 
+	log.Println("GET:", endpoint)
+
 	req, err := http.NewRequest("GET", endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create schedule list request: %w", err)
@@ -203,6 +221,53 @@ func (c *ZooAPIClient) GetScheduleList(programCd, date string) ([]ScheduleItem, 
 	var items []ScheduleItem
 	if err := json.NewDecoder(resp.Body).Decode(&items); err != nil {
 		return nil, fmt.Errorf("failed to decode schedule list response: %w", err)
+	}
+
+	return items, nil
+}
+
+// GetOnlineItems retrieves all online ticket items for a given date.
+// Endpoint: GET /GetOnlineItem?TranDate=<date>&lstrTierType=WEB&lstrProgram=All
+func (c *ZooAPIClient) GetOnlineItems(date string) ([]OnlineItem, error) {
+	token, err := c.GetToken()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get token: %w", err)
+	}
+
+	endpoint := fmt.Sprintf(
+		"%s/api/ThirdParties/GetOnlineItem?TranDate=%s&lstrTierType=WEB&lstrProgram=All",
+		c.baseURL,
+		url.QueryEscape(date),
+	)
+
+	log.Println("GET:", endpoint)
+
+	req, err := http.NewRequest("GET", endpoint, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create online items request: %w", err)
+	}
+
+	req.Header.Add("Authorization", fmt.Sprintf("Bearer %s", token))
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to execute online items request: %w", err)
+	}
+	defer func(Body io.ReadCloser) {
+		err := Body.Close()
+		if err != nil {
+			logger.Error("Failed to close online items response body", "error", err)
+		}
+	}(resp.Body)
+
+	if resp.StatusCode != http.StatusOK {
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("online items request failed with status %d: %s", resp.StatusCode, string(bodyBytes))
+	}
+
+	var items []OnlineItem
+	if err := json.NewDecoder(resp.Body).Decode(&items); err != nil {
+		return nil, fmt.Errorf("failed to decode online items response: %w", err)
 	}
 
 	return items, nil

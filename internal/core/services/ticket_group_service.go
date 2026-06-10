@@ -469,7 +469,7 @@ func (s *TicketGroupService) getLocalTicketVariants(ticketGroupId uint) ([]dto.T
 }
 
 // GetTicketVariants retrieves ticket variants for a specific ticket group and date
-func (s *TicketGroupService) GetTicketVariants(ticketGroupId uint, date string) (*dto.TicketVariantResponse, error) {
+func (s *TicketGroupService) GetTicketVariants(ticketGroupId uint, date string, serviceType string) (*dto.TicketVariantResponse, error) {
 	generalModel, _ := s.generalRepo.FindFirst()
 
 	// First, check if the ticket group exists
@@ -489,7 +489,7 @@ func (s *TicketGroupService) GetTicketVariants(ticketGroupId uint, date string) 
 		)
 
 		// Get available ticket items from the external API
-		ticketItems, err := zooAPIClient.GetTicketItems(date)
+		ticketItems, err := zooAPIClient.GetTicketItems(date, serviceType)
 		if err != nil {
 			return nil, err
 		}
@@ -1361,20 +1361,14 @@ func (s *TicketGroupService) UpdateTicketGroupOrganiserInfo(organiserInfo dto.Up
 	return nil
 }
 
-// GetTicketAvailability retrieves session timeslots for a ticket group and date
-// from the external KSM schedule API. Uses TicketIds as the program code (e.g. "Session").
-func (s *TicketGroupService) GetTicketAvailability(ticketGroupId uint, date string) (*dto.TicketAvailabilityResponse, error) {
+// GetTicketAvailability retrieves session timeslots for a ticket group, date, and service type
+// from the external KSM schedule API. Uses serviceType directly as the program code.
+func (s *TicketGroupService) GetTicketAvailability(ticketGroupId uint, date string, serviceType string) (*dto.TicketAvailabilityResponse, error) {
 	generalModel, _ := s.generalRepo.FindFirst()
 
-	ticketGroup, err := s.ticketGroupRepo.FindByID(ticketGroupId)
+	_, err := s.ticketGroupRepo.FindByID(ticketGroupId)
 	if err != nil {
 		return nil, err
-	}
-
-	programCd := ""
-	if ticketGroup.TicketIds.Valid && ticketGroup.TicketIds.String != "" {
-		parts := strings.Split(ticketGroup.TicketIds.String, ";")
-		programCd = strings.TrimSpace(parts[0])
 	}
 
 	zooAPIClient := external.NewZooAPIClient(
@@ -1385,7 +1379,7 @@ func (s *TicketGroupService) GetTicketAvailability(ticketGroupId uint, date stri
 		generalModel.ZooApiPassword,
 	)
 
-	scheduleItems, err := zooAPIClient.GetScheduleList(programCd, date)
+	scheduleItems, err := zooAPIClient.GetScheduleList(serviceType, date)
 	if err != nil {
 		return nil, err
 	}
@@ -1405,6 +1399,35 @@ func (s *TicketGroupService) GetTicketAvailability(ticketGroupId uint, date stri
 	}
 
 	return &dto.TicketAvailabilityResponse{TicketAvailability: items}, nil
+}
+
+// GetTicketServiceTypes retrieves unique ProgramIDs from the GetOnlineItem endpoint for a given date.
+func (s *TicketGroupService) GetTicketServiceTypes(date string) ([]string, error) {
+	generalModel, _ := s.generalRepo.FindFirst()
+
+	zooAPIClient := external.NewZooAPIClient(
+		generalModel.ZooApiBaseUrl,
+		generalModel.ZooTokenEndpoint,
+		generalModel.ZooTicketEndpoint,
+		generalModel.ZooApiUsername,
+		generalModel.ZooApiPassword,
+	)
+
+	items, err := zooAPIClient.GetOnlineItems(date)
+	if err != nil {
+		return nil, err
+	}
+
+	seen := make(map[string]bool)
+	programIDs := make([]string, 0)
+	for _, item := range items {
+		if !seen[item.ProgramID] {
+			seen[item.ProgramID] = true
+			programIDs = append(programIDs, item.ProgramID)
+		}
+	}
+
+	return programIDs, nil
 }
 
 // Helper function to convert string to sql.NullString

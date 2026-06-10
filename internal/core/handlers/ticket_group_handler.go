@@ -109,9 +109,7 @@ func (h *TicketGroupHandler) GetTicketVariants(c *fiber.Ctx) error {
 	}
 
 	if serviceType == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(models.NewBaseErrorResponse(
-			"Missing serviceType parameter", nil,
-		))
+		serviceType = "All"
 	}
 
 	// Parse the ticket group ID

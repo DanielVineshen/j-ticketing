@@ -1384,17 +1384,30 @@ func (s *TicketGroupService) GetTicketAvailability(ticketGroupId uint, date stri
 		return nil, err
 	}
 
+	malaysiaLoc, err := time.LoadLocation("Asia/Kuala_Lumpur")
+	if err != nil {
+		malaysiaLoc = time.FixedZone("MYT", 8*60*60)
+	}
+	now := time.Now().In(malaysiaLoc)
+
 	items := make([]dto.ScheduleItemDTO, 0, len(scheduleItems))
 	for _, item := range scheduleItems {
+		availableForPurchase := true
+		onlineStopTime, parseErr := time.ParseInLocation("2006-01-02T15:04:05", item.OnlineStopTime, malaysiaLoc)
+		if parseErr == nil {
+			availableForPurchase = now.Before(onlineStopTime)
+		}
+
 		items = append(items, dto.ScheduleItemDTO{
-			ShowId:            item.ShowId,
-			Program:           item.Program,
-			ShowDate:          item.ShowDate,
-			StartTime:         item.StartTime,
-			EndTime:           item.EndTime,
-			ShowType:          item.ShowType,
-			Capacity:          item.Capacity,
-			AvailableCapacity: item.AvailableCapacity,
+			ShowId:               item.ShowId,
+			Program:              item.Program,
+			ShowDate:             item.ShowDate,
+			StartTime:            item.StartTime,
+			EndTime:              item.EndTime,
+			ShowType:             item.ShowType,
+			Capacity:             item.Capacity,
+			AvailableCapacity:    item.AvailableCapacity,
+			AvailableForPurchase: availableForPurchase,
 		})
 	}
 

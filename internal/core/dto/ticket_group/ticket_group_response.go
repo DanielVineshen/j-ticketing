@@ -192,14 +192,15 @@ type TicketVariantDTO struct {
 
 // ScheduleItemDTO represents a single session/timeslot from the external schedule API
 type ScheduleItemDTO struct {
-	ShowId            int    `json:"showId"`
-	Program           string `json:"program"`
-	ShowDate          string `json:"showDate"`
-	StartTime         string `json:"startTime"`
-	EndTime           string `json:"endTime"`
-	ShowType          string `json:"showType"`
-	Capacity          int    `json:"capacity"`
-	AvailableCapacity int    `json:"availableCapacity"`
+	ShowId               int    `json:"showId"`
+	Program              string `json:"program"`
+	ShowDate             string `json:"showDate"`
+	StartTime            string `json:"startTime"`
+	EndTime              string `json:"endTime"`
+	ShowType             string `json:"showType"`
+	Capacity             int    `json:"capacity"`
+	AvailableCapacity    int    `json:"availableCapacity"`
+	AvailableForPurchase bool   `json:"availableForPurchase"`
 }
 
 // TicketAvailabilityResponse wraps the list of schedule items

@@ -59,6 +59,8 @@ type General struct {
 	JpBankListEndpoint string `gorm:"column:jp_bank_list_endpoint;type:varchar(255);not null"`
 	JpApiKey           string `gorm:"column:jp_api_key;type:varchar(255);not null"`
 	JpAgToken          string `gorm:"column:jp_ag_token;type:varchar(255);not null"`
+	JpApiKey2          string `gorm:"column:jp_api_key_2;type:varchar(255);not null"`
+	JpAgToken2         string `gorm:"column:jp_ag_token_2;type:varchar(255);not null"`
 
 	// Email Configuration
 	EmailHost         string `gorm:"column:email_host;type:varchar(255);not null"`

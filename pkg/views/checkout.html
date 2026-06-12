@@ -352,13 +352,18 @@
     }
 
     // Generate token function
-    async function generateToken() {
+    async function generateToken(attractionType) {
       try {
         const response = await fetch("/payment/generateToken", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
+          // TODO - to be removed once the payment integration testing is done
+          //        temp solution for handling multiple diff Merchant ID and API Key
+          body: JSON.stringify({
+            attraction_type: attractionType,
+          }),
         });
 
         if (!response.ok) {
@@ -571,7 +576,7 @@
         }
 
         // First generate the token
-        tokenInputEl.value = await generateToken();
+        tokenInputEl.value = await generateToken(orderData.orderProfile.productDesc);
 
         // Submit the form to redirect to payment gateway
         paymentFormEl.submit();

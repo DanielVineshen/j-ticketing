@@ -24,6 +24,11 @@ type TicketGroup struct {
 	GroupDescEn string `gorm:"column:group_desc_en;type:varchar(255);not null"`
 	GroupDescCn string `gorm:"column:group_desc_cn;type:varchar(255);not null"`
 
+	// Multilingual Group Subtexts
+	GroupSubtextBm sql.NullString `gorm:"column:group_subtext_bm;type:text;null"`
+	GroupSubtextEn sql.NullString `gorm:"column:group_subtext_en;type:text;null"`
+	GroupSubtextCn sql.NullString `gorm:"column:group_subtext_cn;type:text;null"`
+
 	// Redirection Fields
 	GroupRedirectionSpanBm sql.NullString `gorm:"column:group_redirection_span_bm;type:varchar(255);null"`
 	GroupRedirectionSpanEn sql.NullString `gorm:"column:group_redirection_span_en;type:varchar(255);null"`

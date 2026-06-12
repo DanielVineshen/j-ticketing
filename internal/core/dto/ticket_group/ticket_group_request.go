@@ -18,6 +18,11 @@ type CreateTicketGroupRequest struct {
 	GroupDescEn string `json:"groupDescEn" validate:"required,min=1"`
 	GroupDescCn string `json:"groupDescCn" validate:"required,min=1"`
 
+	// Group subtexts (optional, multilingual)
+	GroupSubtextBm string `json:"groupSubtextBm" validate:"omitempty"`
+	GroupSubtextEn string `json:"groupSubtextEn" validate:"omitempty"`
+	GroupSubtextCn string `json:"groupSubtextCn" validate:"omitempty"`
+
 	// Redirection settings (optional)
 	GroupRedirectionSpanBm string `json:"groupRedirectionSpanBm" validate:"omitempty,max=255"`
 	GroupRedirectionSpanEn string `json:"groupRedirectionSpanEn" validate:"omitempty,max=255"`
@@ -129,6 +134,11 @@ type UpdateTicketGroupBasicInfoRequest struct {
 	GroupDescBm string `json:"groupDescBm" validate:"required,min=1"`
 	GroupDescEn string `json:"groupDescEn" validate:"required,min=1"`
 	GroupDescCn string `json:"groupDescCn" validate:"required,min=1"`
+
+	// Group subtexts (optional, multilingual)
+	GroupSubtextBm string `json:"groupSubtextBm" validate:"omitempty"`
+	GroupSubtextEn string `json:"groupSubtextEn" validate:"omitempty"`
+	GroupSubtextCn string `json:"groupSubtextCn" validate:"omitempty"`
 
 	// Redirection settings (optional)
 	GroupRedirectionSpanBm string `json:"groupRedirectionSpanBm" validate:"omitempty,max=255"`

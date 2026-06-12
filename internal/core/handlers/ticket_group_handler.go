@@ -271,6 +271,11 @@ func (h *TicketGroupHandler) parseCreateTicketGroupRequest(c *fiber.Ctx) (*dto.C
 	req.GroupDescEn = c.FormValue("groupDescEn")
 	req.GroupDescCn = c.FormValue("groupDescCn")
 
+	// Group subtexts
+	req.GroupSubtextBm = c.FormValue("groupSubtextBm")
+	req.GroupSubtextEn = c.FormValue("groupSubtextEn")
+	req.GroupSubtextCn = c.FormValue("groupSubtextCn")
+
 	// Optional redirection fields
 	req.GroupRedirectionSpanBm = c.FormValue("groupRedirectionSpanBm")
 	req.GroupRedirectionSpanEn = c.FormValue("groupRedirectionSpanEn")

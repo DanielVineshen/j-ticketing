@@ -117,6 +117,9 @@ func (s *TicketGroupService) GetTicketGroupById(id uint) (*dto.TicketGroupDTO, e
 		GroupDescBm:            ticketGroup.GroupDescBm,
 		GroupDescEn:            ticketGroup.GroupDescEn,
 		GroupDescCn:            ticketGroup.GroupDescCn,
+		GroupSubtextBm:         nullStringToPointer(ticketGroup.GroupSubtextBm),
+		GroupSubtextEn:         nullStringToPointer(ticketGroup.GroupSubtextEn),
+		GroupSubtextCn:         nullStringToPointer(ticketGroup.GroupSubtextCn),
 		GroupRedirectionSpanBm: nullStringToPointer(ticketGroup.GroupRedirectionSpanBm),
 		GroupRedirectionSpanEn: nullStringToPointer(ticketGroup.GroupRedirectionSpanEn),
 		GroupRedirectionSpanCn: nullStringToPointer(ticketGroup.GroupRedirectionSpanCn),
@@ -191,6 +194,9 @@ func (s *TicketGroupService) buildTicketGroupResponse(ticketGroups []models.Tick
 			GroupDescBm:            ticketGroup.GroupDescBm,
 			GroupDescEn:            ticketGroup.GroupDescEn,
 			GroupDescCn:            ticketGroup.GroupDescCn,
+			GroupSubtextBm:         nullStringToPointer(ticketGroup.GroupSubtextBm),
+			GroupSubtextEn:         nullStringToPointer(ticketGroup.GroupSubtextEn),
+			GroupSubtextCn:         nullStringToPointer(ticketGroup.GroupSubtextCn),
 			GroupRedirectionSpanBm: nullStringToPointer(ticketGroup.GroupRedirectionSpanBm),
 			GroupRedirectionSpanEn: nullStringToPointer(ticketGroup.GroupRedirectionSpanEn),
 			GroupRedirectionSpanCn: nullStringToPointer(ticketGroup.GroupRedirectionSpanCn),
@@ -318,6 +324,9 @@ func (s *TicketGroupService) GetTicketProfile(ticketGroupId uint) (*dto.TicketPr
 		GroupDescBm:                ticketGroup.GroupDescBm,
 		GroupDescEn:                ticketGroup.GroupDescEn,
 		GroupDescCn:                ticketGroup.GroupDescCn,
+		GroupSubtextBm:             nullStringToPointer(ticketGroup.GroupSubtextBm),
+		GroupSubtextEn:             nullStringToPointer(ticketGroup.GroupSubtextEn),
+		GroupSubtextCn:             nullStringToPointer(ticketGroup.GroupSubtextCn),
 		GroupRedirectionSpanBm:     nullStringToPointer(ticketGroup.GroupRedirectionSpanBm),
 		GroupRedirectionSpanEn:     nullStringToPointer(ticketGroup.GroupRedirectionSpanEn),
 		GroupRedirectionSpanCn:     nullStringToPointer(ticketGroup.GroupRedirectionSpanCn),
@@ -638,6 +647,9 @@ func (s *TicketGroupService) CreateTicketGroup(
 		GroupDescBm:            req.GroupDescBm,
 		GroupDescEn:            req.GroupDescEn,
 		GroupDescCn:            req.GroupDescCn,
+		GroupSubtextBm:         nullStringFromString(req.GroupSubtextBm),
+		GroupSubtextEn:         nullStringFromString(req.GroupSubtextEn),
+		GroupSubtextCn:         nullStringFromString(req.GroupSubtextCn),
 		GroupRedirectionSpanBm: nullStringFromString(req.GroupRedirectionSpanBm),
 		GroupRedirectionSpanEn: nullStringFromString(req.GroupRedirectionSpanEn),
 		GroupRedirectionSpanCn: nullStringFromString(req.GroupRedirectionSpanCn),
@@ -946,6 +958,9 @@ func (s *TicketGroupService) UpdateTicketGroupBasicInfo(basicInfo dto.UpdateTick
 	ticketGroup.GroupDescBm = basicInfo.GroupDescBm
 	ticketGroup.GroupDescEn = basicInfo.GroupDescEn
 	ticketGroup.GroupDescCn = basicInfo.GroupDescCn
+	ticketGroup.GroupSubtextBm = nullStringFromString(basicInfo.GroupSubtextBm)
+	ticketGroup.GroupSubtextEn = nullStringFromString(basicInfo.GroupSubtextEn)
+	ticketGroup.GroupSubtextCn = nullStringFromString(basicInfo.GroupSubtextCn)
 	ticketGroup.GroupRedirectionSpanBm = nullStringFromString(basicInfo.GroupRedirectionSpanBm)
 	ticketGroup.GroupRedirectionSpanEn = nullStringFromString(basicInfo.GroupRedirectionSpanEn)
 	ticketGroup.GroupRedirectionSpanCn = nullStringFromString(basicInfo.GroupRedirectionSpanCn)

@@ -19,6 +19,9 @@ type TicketGroupDTO struct {
 	GroupDescBm            string   `json:"groupDescBm"`
 	GroupDescEn            string   `json:"groupDescEn"`
 	GroupDescCn            string   `json:"groupDescCn"`
+	GroupSubtextBm         *string  `json:"groupSubtextBm"`
+	GroupSubtextEn         *string  `json:"groupSubtextEn"`
+	GroupSubtextCn         *string  `json:"groupSubtextCn"`
 	GroupRedirectionSpanBm *string  `json:"groupRedirectionSpanBm"`
 	GroupRedirectionSpanEn *string  `json:"groupRedirectionSpanEn"`
 	GroupRedirectionSpanCn *string  `json:"groupRedirectionSpanCn"`
@@ -85,6 +88,9 @@ type TicketProfileDTO struct {
 	GroupDescBm            string  `json:"groupDescBm"`
 	GroupDescEn            string  `json:"groupDescEn"`
 	GroupDescCn            string  `json:"groupDescCn"`
+	GroupSubtextBm         *string `json:"groupSubtextBm"`
+	GroupSubtextEn         *string `json:"groupSubtextEn"`
+	GroupSubtextCn         *string `json:"groupSubtextCn"`
 	GroupRedirectionSpanBm *string `json:"groupRedirectionSpanBm"`
 	GroupRedirectionSpanEn *string `json:"groupRedirectionSpanEn"`
 	GroupRedirectionSpanCn *string `json:"groupRedirectionSpanCn"`

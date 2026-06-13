@@ -20,7 +20,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-func SetupPaymentRoutes(app *fiber.App, paymentHandler *handlers.PaymentHandler, generalRepo *repositories.GeneralRepository, cfg *config.Config) {
+func SetupPaymentRoutes(app *fiber.App, paymentHandler *handlers.PaymentHandler, generalRepo *repositories.GeneralRepository, ticketGroupRepo *repositories.TicketGroupRepository, orderTicketGroupRepo *repositories.OrderTicketGroupRepository, cfg *config.Config) {
 	paymentGroup := app.Group("/payment")
 
 	paymentGroup.Get("/decrypt", func(c *fiber.Ctx) error {
@@ -58,7 +58,19 @@ func SetupPaymentRoutes(app *fiber.App, paymentHandler *handlers.PaymentHandler,
 		msgToken := c.FormValue("msgToken")
 		bankCode := c.FormValue("bankCode")
 
+		orderTicketGroup, _ := orderTicketGroupRepo.FindByOrderNo(orderNo)
+		ticketGroup := orderTicketGroup.TicketGroup
+
+		// Get the API key from config
 		agToken := generalModel.JpAgToken
+
+		// TODO - to be removed once the payment integration testing is done
+		//        temp solution for handling multiple diff Merchant ID and API Key
+		attractionType := ticketGroup.GroupNameEn
+		if attractionType == "Eko Pelancongan Kampung Sungai Melayu" {
+			agToken = generalModel.JpAgToken2
+		}
+
 		method := "getRedirectUrl"
 		redirectUrl := cfg.Server.BackendBaseUrl + "/payment/return"
 
@@ -207,6 +219,14 @@ func SetupPaymentRoutes(app *fiber.App, paymentHandler *handlers.PaymentHandler,
 		apiKey := generalModel.JpApiKey
 		agToken := generalModel.JpAgToken
 
+		// TODO - to be removed once the payment integration testing is done
+		//        temp solution for handling multiple diff Merchant ID and API Key
+		attractionType := c.FormValue("attraction_type")
+		if attractionType == "KSMelayu" {
+			agToken = generalModel.JpAgToken2
+			apiKey = generalModel.JpApiKey2
+		}
+
 		// Create form data for x-www-form-urlencoded request
 		formData := url.Values{}
 		formData.Set("jp_ag_token", agToken)
@@ -295,7 +315,8 @@ func SetupPaymentRoutes(app *fiber.App, paymentHandler *handlers.PaymentHandler,
 
 		// Parse request body
 		var request struct {
-			Mode string `json:"mode"`
+			Mode          string `json:"mode"`
+			TicketGroupId uint   `json:"ticketGroupId"`
 		}
 
 		if err := c.BodyParser(&request); err != nil {
@@ -313,9 +334,19 @@ func SetupPaymentRoutes(app *fiber.App, paymentHandler *handlers.PaymentHandler,
 			mode = "02"
 		}
 
+		ticketGroup, _ := ticketGroupRepo.FindByID(request.TicketGroupId)
+
 		// Get the API key from config
 		apiKey := generalModel.JpApiKey
 		agToken := generalModel.JpAgToken
+
+		// TODO - to be removed once the payment integration testing is done
+		//        temp solution for handling multiple diff Merchant ID and API Key
+		attractionType := ticketGroup.GroupNameEn
+		if attractionType == "Eko Pelancongan Kampung Sungai Melayu" {
+			agToken = generalModel.JpAgToken2
+			apiKey = generalModel.JpApiKey2
+		}
 
 		// Create form data for x-www-form-urlencoded request
 		formData := url.Values{}

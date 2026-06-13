@@ -480,7 +480,7 @@ func (s *OrderService) CreateOrder(ticketGroup *models.TicketGroup, custId strin
 		}
 
 		// Lookup the bank name based on the code
-		bankName, err := s.getBankNameByCode(req.BankCode, req.Mode)
+		bankName, err := s.getBankNameByCode(req.BankCode, req.Mode, ticketGroup.GroupNameEn)
 		if err != nil {
 			return nil, fmt.Errorf("invalid bank code: %w", err)
 		}
@@ -729,12 +729,20 @@ func (s *OrderService) CreateFreeOrder(cust *models.Customer, req *orderDto.Crea
 
 // getBankNameByCode retrieves a bank name by its code and validates if the bank is enabled
 // Returns the bank name if found and enabled, or an error if not
-func (s *OrderService) getBankNameByCode(bankCode, mode string) (string, error) {
+func (s *OrderService) getBankNameByCode(bankCode, mode, groupNameEn string) (string, error) {
 	generalModel, _ := s.generalRepo.FindFirst()
 
 	// Get the API key from config
 	apiKey := generalModel.JpApiKey
 	agToken := generalModel.JpAgToken
+
+	// TODO - to be removed once the payment integration testing is done
+	//        temp solution for handling multiple diff Merchant ID and API Key
+	attractionType := groupNameEn
+	if attractionType == "Eko Pelancongan Kampung Sungai Melayu" {
+		agToken = generalModel.JpAgToken2
+		apiKey = generalModel.JpApiKey2
+	}
 
 	// Create form data for x-www-form-urlencoded request
 	formData := url.Values{}

@@ -732,6 +732,13 @@ func (h *PaymentHandler) DecipherPayload(c *fiber.Ctx) (payment.TransactionRespo
 
 	hexKey := generalModel.JpApiKey
 
+	// TODO - to be removed once the payment integration testing is done
+	//        temp solution for handling multiple diff Merchant ID and API Key
+	attractionType := c.FormValue("attraction_type")
+	if attractionType == "KSMelayu" {
+		hexKey = generalModel.JpApiKey2
+	}
+
 	// Take the first 32 characters of the key
 	key := []byte(hexKey[:32])
 

@@ -291,8 +291,8 @@ func generateZooAPIToken(generalModel *models.General) (string, error) {
 	// Create form data for x-www-form-urlencoded request
 	formData := url.Values{}
 	formData.Set("grant_type", "password")
-	formData.Set("UserName", "Tester")
-	formData.Set("Password", "TestingAbc123")
+	formData.Set("UserName", generalModel.ZooApiUsername)
+	formData.Set("Password", generalModel.ZooApiPassword)
 
 	// Create a new HTTP client
 	client := &http.Client{

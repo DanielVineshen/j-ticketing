@@ -703,6 +703,102 @@ func cleanPayload(rawPayload string) string {
 	return payload
 }
 
+//func (h *PaymentHandler) DecipherPayload(c *fiber.Ctx) (payment.TransactionResponse, error) {
+//	generalModel, _ := h.generalRepo.FindFirst()
+//
+//	// Get query parameters
+//	queryParams := c.Queries()
+//	logger.Info("queryParams from decipherPayload: %v", queryParams)
+//
+//	// Clean the payload
+//	rawPayload := c.Query("payload")
+//	payload := cleanPayload(rawPayload)
+//
+//	// Split the payload into IV and ciphertext components
+//	parts := strings.SplitN(payload, ":", 2)
+//	if len(parts) != 2 {
+//		fmt.Println("Invalid payload format, expected IV:ciphertext")
+//		return payment.TransactionResponse{}, fmt.Errorf("invalid payload format: expected IV:ciphertext format")
+//	}
+//
+//	// Clean up the components
+//	ivBase64 := strings.ReplaceAll(parts[0], "\\/", "/")
+//	ivBase64 = strings.ReplaceAll(ivBase64, " ", "+")
+//	cipherText := strings.ReplaceAll(parts[1], " ", "+")
+//	cipherText = strings.ReplaceAll(cipherText, "\\/", "/")
+//
+//	log.Printf("ivBase64: %s", ivBase64)
+//	log.Printf("cipherText: %s", cipherText)
+//
+//	hexKey := generalModel.JpApiKey
+//
+//	// TODO - to be removed once the payment integration testing is done
+//	//        temp solution for handling multiple diff Merchant ID and API Key
+//	attractionType := c.FormValue("attraction_type")
+//	if attractionType == "Eko Pelancongan Kampung Sungai Melayu" {
+//		hexKey = generalModel.JpApiKey2
+//	}
+//
+//	// Take the first 32 characters of the key
+//	key := []byte(hexKey[:32])
+//
+//	// Decode IV from base64
+//	iv, err := base64.StdEncoding.DecodeString(ivBase64)
+//	if err != nil {
+//		fmt.Println("Error decoding IV:", err)
+//		return payment.TransactionResponse{}, err
+//	}
+//
+//	// Decode ciphertext from base64
+//	cipherData, err := base64.StdEncoding.DecodeString(cipherText)
+//	if err != nil {
+//		fmt.Println("Error decoding ciphertext:", err)
+//		return payment.TransactionResponse{}, err
+//	}
+//
+//	// Print diagnostic information
+//	fmt.Println("IV length:", len(iv), "bytes")
+//	fmt.Println("Key length:", len(key), "bytes")
+//	fmt.Println("Ciphertext length:", len(cipherData), "bytes")
+//
+//	// Create a new AES cipher block
+//	block, err := aes.NewCipher(key)
+//	if err != nil {
+//		fmt.Println("Error creating cipher:", err)
+//		return payment.TransactionResponse{}, err
+//	}
+//
+//	// Create decrypter in CBC mode
+//	mode := cipher.NewCBCDecrypter(block, iv)
+//
+//	// Create a buffer for decryption
+//	plaintext := make([]byte, len(cipherData))
+//
+//	// Decrypt
+//	mode.CryptBlocks(plaintext, cipherData)
+//
+//	// Apply PKCS7 padding removal
+//	paddingLen := int(plaintext[len(plaintext)-1])
+//	if paddingLen > 0 && paddingLen <= aes.BlockSize {
+//		plaintext = plaintext[:len(plaintext)-paddingLen]
+//	}
+//
+//	// Convert to string and print
+//	result := string(plaintext)
+//	fmt.Println("\nDecrypted result:")
+//	fmt.Println(result)
+//
+//	// Then unmarshal the JSON into this struct
+//	var transactionData payment.TransactionResponse
+//	jsonErr := json.Unmarshal([]byte(result), &transactionData)
+//	if jsonErr != nil {
+//		// Handle error
+//		fmt.Println("Error parsing JSON:", jsonErr)
+//		return payment.TransactionResponse{}, err
+//	}
+//	return transactionData, nil
+//}
+
 func (h *PaymentHandler) DecipherPayload(c *fiber.Ctx) (payment.TransactionResponse, error) {
 	generalModel, _ := h.generalRepo.FindFirst()
 
@@ -730,71 +826,80 @@ func (h *PaymentHandler) DecipherPayload(c *fiber.Ctx) (payment.TransactionRespo
 	log.Printf("ivBase64: %s", ivBase64)
 	log.Printf("cipherText: %s", cipherText)
 
-	hexKey := generalModel.JpApiKey
-
-	// TODO - to be removed once the payment integration testing is done
-	//        temp solution for handling multiple diff Merchant ID and API Key
-	attractionType := c.FormValue("attraction_type")
-	if attractionType == "KSMelayu" {
-		hexKey = generalModel.JpApiKey2
-	}
-
-	// Take the first 32 characters of the key
-	key := []byte(hexKey[:32])
-
-	// Decode IV from base64
+	// Decode IV and ciphertext once (shared across both attempts)
 	iv, err := base64.StdEncoding.DecodeString(ivBase64)
 	if err != nil {
 		fmt.Println("Error decoding IV:", err)
 		return payment.TransactionResponse{}, err
 	}
 
-	// Decode ciphertext from base64
 	cipherData, err := base64.StdEncoding.DecodeString(cipherText)
 	if err != nil {
 		fmt.Println("Error decoding ciphertext:", err)
 		return payment.TransactionResponse{}, err
 	}
 
-	// Print diagnostic information
 	fmt.Println("IV length:", len(iv), "bytes")
-	fmt.Println("Key length:", len(key), "bytes")
 	fmt.Println("Ciphertext length:", len(cipherData), "bytes")
 
-	// Create a new AES cipher block
+	// Try decryption with each key in order, return on first success
+	keys := []string{generalModel.JpApiKey, generalModel.JpApiKey2}
+	keyNames := []string{"JpApiKey", "JpApiKey2"}
+
+	var lastErr error
+	for i, hexKey := range keys {
+		if len(hexKey) < 32 {
+			lastErr = fmt.Errorf("key %s is too short (need at least 32 chars, got %d)", keyNames[i], len(hexKey))
+			log.Printf("Skipping %s: %v", keyNames[i], lastErr)
+			continue
+		}
+
+		log.Printf("Attempting decryption with %s", keyNames[i])
+		result, err := decryptAESCBC([]byte(hexKey[:32]), iv, cipherData)
+		if err != nil {
+			lastErr = fmt.Errorf("decryption failed with %s: %w", keyNames[i], err)
+			log.Printf("%v", lastErr)
+			continue
+		}
+
+		var transactionData payment.TransactionResponse
+		if jsonErr := json.Unmarshal([]byte(result), &transactionData); jsonErr != nil {
+			lastErr = fmt.Errorf("JSON parse failed with %s: %w", keyNames[i], jsonErr)
+			log.Printf("%v", lastErr)
+			continue
+		}
+
+		log.Printf("Decryption succeeded with %s", keyNames[i])
+		return transactionData, nil
+	}
+
+	return payment.TransactionResponse{}, fmt.Errorf("decryption failed with all keys: %w", lastErr)
+}
+
+// decryptAESCBC performs AES-CBC decryption and strips PKCS7 padding.
+func decryptAESCBC(key, iv, cipherData []byte) (string, error) {
+	fmt.Println("Key length:", len(key), "bytes")
+
 	block, err := aes.NewCipher(key)
 	if err != nil {
-		fmt.Println("Error creating cipher:", err)
-		return payment.TransactionResponse{}, err
+		return "", fmt.Errorf("error creating cipher: %w", err)
 	}
 
-	// Create decrypter in CBC mode
-	mode := cipher.NewCBCDecrypter(block, iv)
+	if len(cipherData)%aes.BlockSize != 0 {
+		return "", fmt.Errorf("ciphertext length %d is not a multiple of block size", len(cipherData))
+	}
 
-	// Create a buffer for decryption
 	plaintext := make([]byte, len(cipherData))
+	cipher.NewCBCDecrypter(block, iv).CryptBlocks(plaintext, cipherData)
 
-	// Decrypt
-	mode.CryptBlocks(plaintext, cipherData)
-
-	// Apply PKCS7 padding removal
+	// Strip PKCS7 padding
 	paddingLen := int(plaintext[len(plaintext)-1])
-	if paddingLen > 0 && paddingLen <= aes.BlockSize {
-		plaintext = plaintext[:len(plaintext)-paddingLen]
+	if paddingLen == 0 || paddingLen > aes.BlockSize {
+		return "", fmt.Errorf("invalid PKCS7 padding length: %d", paddingLen)
 	}
+	plaintext = plaintext[:len(plaintext)-paddingLen]
 
-	// Convert to string and print
 	result := string(plaintext)
-	fmt.Println("\nDecrypted result:")
-	fmt.Println(result)
-
-	// Then unmarshal the JSON into this struct
-	var transactionData payment.TransactionResponse
-	jsonErr := json.Unmarshal([]byte(result), &transactionData)
-	if jsonErr != nil {
-		// Handle error
-		fmt.Println("Error parsing JSON:", jsonErr)
-		return payment.TransactionResponse{}, err
-	}
-	return transactionData, nil
+	fmt.Println("\nDecrypted result:", result)
+	return result, nil
 }

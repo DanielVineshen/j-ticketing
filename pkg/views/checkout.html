@@ -354,16 +354,17 @@
     // Generate token function
     async function generateToken(attractionType) {
       try {
-        const response = await fetch("/payment/generateToken", {
+        console.log("attractionType value:", attractionType);
+        console.log("encoded:", encodeURIComponent(attractionType));
+        const url = `/payment/generateToken?attractionType=${encodeURIComponent(attractionType)}`;
+        console.log("fetch URL:", url);
+        // TODO - to be removed once the payment integration testing is done
+        //        temp solution for handling multiple diff Merchant ID and API Key
+        const response = await fetch(`/payment/generateToken?attractionType=${encodeURIComponent(attractionType)}`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
-          // TODO - to be removed once the payment integration testing is done
-          //        temp solution for handling multiple diff Merchant ID and API Key
-          body: JSON.stringify({
-            attraction_type: attractionType,
-          }),
         });
 
         if (!response.ok) {
